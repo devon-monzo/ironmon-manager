@@ -42,7 +42,6 @@ The "Ironmon Manager" shortcut on your desktop does everything else from one win
   - Create a profile: pick a game, start from any ruleset (or a friend's .rnqs file), change the rules,
     name it. It makes the icon, the first game and the desktop shortcut too.
   - Edit your own profiles' rules, or delete a profile (its files go to the Archive folder)
-  - Back up your saves, attempts and rules to a zip in the Backups folder
   - Open the folders and programs you might need
 To share your rules, send the .rnqs file from the Randomizer Settings folder.
 

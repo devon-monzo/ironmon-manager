@@ -15,7 +15,7 @@ Desktop shortcuts (all open BizHawk with the Ironmon Tracker running)
   so the counter and New Run generation use that profile's settings.
   Close BizHawk before switching: the tracker saves its settings on exit and would undo the switch.
   To add or change one, use the Ironmon Manager (desktop shortcut, or Launcher\Ironmon Manager.bat): it creates, edits,
-  plays and deletes profiles, backs up saves, opens the folders below and builds the kit zip.
+  plays and deletes profiles, and opens the folders below.
 
 Folders
   BizHawk-2.11-win-x64\   the emulator
@@ -24,7 +24,7 @@ Folders
   PokeRandoZX-v4_6_1\     the randomizer (PokeRandoZX.jar) the tracker runs on each new run
   ROMs\                   source ROMs the randomizer starts from (also playable as plain, unrandomized games)
   Randomizer Settings\   one .rnqs per profile, named like the profile
-  Launcher\               Ironmon Manager.bat  create, edit, play, back up (Manager.ps1; Common.ps1 is shared with Setup)
+  Launcher\               Ironmon Manager.bat  create, edit, play (Manager.ps1; Common.ps1 is shared with Setup)
                           Start-Ironmon.ps1   the script the shortcuts run
                           Start Ironmon.bat   double-click = last used profile; drag a ROM onto it = that ROM
                           Icons\              shortcut icons + Make-Icon.ps1 to make more
@@ -34,7 +34,7 @@ Folders
   Archive\                old ROMs, old settings, zips, leftovers from deleted profiles, backups
 
 Sharing with a friend (dist\Ironmon-Kit.zip)
-  Run Launcher\Build-Kit.ps1 (or K in the Manager) to rebuild dist\Ironmon-Kit.zip after any change.
+  Run Launcher\Build-Kit.ps1 to rebuild dist\Ironmon-Kit.zip after any change.
   The zip only has Setup, the Manager, the official rulesets and icons. Setup downloads everything else.
   Your own rules (anything not named "<game> Ironmon ...") stay out of the zip and out of git. Send a friend the .rnqs
   file instead; the Manager can create a profile from it.

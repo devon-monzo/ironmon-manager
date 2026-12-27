@@ -12,29 +12,11 @@ Use the link above, not GitHub's green **Code** button: that one only has the so
 
 Players' instructions are in [Launcher/Kit/README.txt](Launcher/Kit/README.txt); the folder layout is in [README.txt](README.txt).
 
-## Build
-
-The kit zip is a build artefact: `dist/Ironmon-Kit.zip`, not in git. From WSL, in this folder:
-
-```sh
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File Launcher/Build-Kit.ps1
-```
-
-It builds from a fresh clone: Setup downloads the tracker, randomizer, BizHawk, Java and patches from their own release pages.
-
-ROMs are never committed or packed: `.gitignore` is an allowlist, and the build stops if it finds one. Patches are downloaded from their author, never packed.
-
-To publish a new version, raise the number in `Launcher/version.txt` (Setup uses it to not replace a newer kit), build, commit and push, then:
-
-```sh
-gh release create v1.4 "dist/Ironmon-Kit.zip" --generate-notes
-```
-
 ## Where things are
 
 - `Launcher/catalog.json`: games, run types, patches and ROM checksums
 - `Launcher/Kit/Setup.ps1`: what a player runs
-- `Launcher/Manager.ps1`: the Ironmon Manager (create, edit, play, back up)
+- `Launcher/Manager.ps1`: the Ironmon Manager (create, edit, play)
 - `Launcher/Tracker Settings.ini`: the tracker options a new kit starts with
 - `Launcher/Common.ps1`: shared by Setup and the Manager
 - `Launcher/Start-Ironmon.ps1`: what the shortcuts run

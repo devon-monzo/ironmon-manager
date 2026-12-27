@@ -1,4 +1,4 @@
-# Ironmon Manager: play, create and edit profiles, back up saves, open folders. Double-click "Ironmon Manager.bat".
+# Ironmon Manager: play, create and edit profiles, open folders. Double-click "Ironmon Manager.bat".
 param([string]$Desktop = [Environment]::GetFolderPath('Desktop'))   # -Desktop only for testing
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
@@ -180,44 +180,22 @@ function DeleteProfile {
 }
 
 function EmuDir { if (Test-Path -LiteralPath $kitCfg) { $e = (Get-Content -LiteralPath $kitCfg -Raw | ConvertFrom-Json).EmuHawk; if ($e) { return Split-Path $e } }; $bhDir }
-function BackupSaves {
-    if (Get-Process EmuHawk -ErrorAction SilentlyContinue) { Say '  BizHawk is open: only what the game has already saved to disk is included.' Yellow }
-    $dir = Join-Path $root 'Backups'; New-Item -ItemType Directory -Force $dir | Out-Null
-    $zip = Join-Path $dir "Saves $(Get-Date -Format 'yyyy-MM-dd HHmmss').zip"
-    $emuDir = EmuDir
-    $from = @(@((Join-Path $emuDir 'GBA\SaveRAM'), 'BizHawk\SaveRAM'), @((Join-Path $emuDir 'GBA\State'), 'BizHawk\State')) +
-            @('saved_games', 'backup_saves', 'tracker_notes', 'gachamon' | ForEach-Object { , @((Join-Path $tracker $_), "IronmonTracker\$_") }) + , @($rs, 'Randomizer Settings')
-    $list = @(foreach ($f in $from) { if (Test-Path -LiteralPath $f[0]) { Get-ChildItem -LiteralPath $f[0] -Recurse -File | ForEach-Object { , @($_.FullName, ($f[1] + $_.FullName.Substring($f[0].Length))) } } })
-    $list += @(Get-ChildItem -LiteralPath $tracker -File | Where-Object { $_.Name -like '*Attempts.txt' -or $_.Name -eq 'Settings.ini' } | ForEach-Object { , @($_.FullName, "IronmonTracker\$($_.Name)") })
-    if (Test-Path -LiteralPath $profFile) { $list += , @($profFile, 'IronmonTracker\ironmon_tracker\NewRunProfiles.json') }
-    $z = [IO.Compression.ZipFile]::Open($zip, 'Create')
-    $missed = 0
-    try {
-        foreach ($f in $list) {
-            try { $in = [IO.File]::Open($f[0], 'Open', 'Read', 'ReadWrite') } catch { $missed++; Say "  Couldn't read $($f[0])" Yellow; continue }
-            try { $out = $z.CreateEntry($f[1].Replace('\', '/')).Open(); try { $in.CopyTo($out) } finally { $out.Dispose() } } finally { $in.Dispose() }
-        }
-    } finally { $z.Dispose() }
-    Say "`n  $(if ($missed) { "Done, but $missed file(s) are missing from it" } else { 'OK' })  $($list.Count - $missed) files -> $zip ($([math]::Round((Get-Item -LiteralPath $zip).Length / 1MB, 1)) MB)" $(if ($missed) { 'Yellow' } else { 'Green' })
-}
-
 function OpenThing {
     $things = @(
         @{ T = 'Kit folder'; P = $root }, @{ T = 'Clean ROMs'; P = $clean }, @{ T = 'Rules (Randomizer Settings)'; P = $rs }
-        @{ T = 'BizHawk saves'; P = (Join-Path (EmuDir) 'GBA') }, @{ T = 'Tracker'; P = $tracker }, @{ T = 'Backups'; P = (Join-Path $root 'Backups') }
+        @{ T = 'BizHawk saves'; P = (Join-Path (EmuDir) 'GBA') }, @{ T = 'Tracker'; P = $tracker }
         @{ T = 'BizHawk on its own'; P = (Join-Path (EmuDir) 'EmuHawk.exe') }, @{ T = 'Setup (add official rulesets, repair)'; P = (Join-Path $root 'Setup.bat') }
     ) | Where-Object { Test-Path -LiteralPath $_.P }
     $t = Pick 'Open what?' $things { $_.T }
     if ($t) { Start-Process $t.P -WorkingDirectory $(if (Test-Path -LiteralPath $t.P -PathType Leaf) { Split-Path $t.P } else { $t.P }) }
 }
 
-$build = Join-Path $PSScriptRoot 'Build-Kit.ps1'    # only in the project folder, not in a friend's kit
 while ($true) {
     $list = @(ReadProfiles | Sort-Object Name)
     Say "`n==================== IRONMON MANAGER ====================" Cyan
     if (-not $list) { Say '  No profiles yet. Press C to create one.' }
     for ($i = 0; $i -lt $list.Count; $i++) { Say ('   {0,2}. {1,-40} {2,5} attempts' -f ($i + 1), $list[$i].Name, (Attempts $list[$i])) White }
-    Say "`n   C  Create a profile (game, rules, icon, shortcut)`n   E  Edit a profile's rules`n   D  Delete a profile`n   B  Back up my saves`n   O  Open a folder or program$(if (Test-Path -LiteralPath $build) { "`n   K  Build the kit zip to share" })`n   Q  Quit"
+    Say "`n   C  Create a profile (game, rules, icon, shortcut)`n   E  Edit a profile's rules`n   D  Delete a profile`n   O  Open a folder or program`n   Q  Quit"
     $k = (Read-Host "`nType a number to play, or a letter").Trim()
     try {
         $x = 0
@@ -228,9 +206,7 @@ while ($true) {
         elseif ($k -eq 'c') { CreateProfile }
         elseif ($k -eq 'e') { EditProfile }
         elseif ($k -eq 'd') { DeleteProfile }
-        elseif ($k -eq 'b') { BackupSaves }
         elseif ($k -eq 'o') { OpenThing }
-        elseif ($k -eq 'k' -and (Test-Path -LiteralPath $build)) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $build }
         elseif ($k -eq 'q') { exit }
     } catch { Say "`n  $($_.Exception.Message)" Red }
 }
