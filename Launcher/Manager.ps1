@@ -1,4 +1,4 @@
-# Ironmon Manager: play, create and edit profiles, open folders. Double-click "Ironmon Manager.bat".
+# Ironmon Manager: play, create and edit profiles, show run stats, open folders. Double-click "Ironmon Manager.bat".
 param([string]$Desktop = [Environment]::GetFolderPath('Desktop'))   # -Desktop only for testing
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
@@ -190,12 +190,51 @@ function OpenThing {
     if ($t) { Start-Process $t.P -WorkingDirectory $(if (Test-Path -LiteralPath $t.P -PathType Leaf) { Split-Path $t.P } else { $t.P }) }
 }
 
+# From Run History.csv, which the tracker extension Tools\RunHistory.lua adds a line to at every New Run
+function ShowStats {
+    $file = Join-Path $tracker 'Run History.csv'
+    if (-not (Test-Path -LiteralPath $file)) { throw 'No runs saved yet. Start a game from here or its shortcut; every New Run (A + B + Start) then adds the run you just finished.' }
+    $all = @(Import-Csv -LiteralPath $file -Encoding UTF8)
+    # Always per profile: runs with different games or rules can't be compared
+    $groups = @($all | Group-Object Profile | Sort-Object Name)
+    $g = if ($groups.Count -gt 1) { Pick 'Stats for which profile?' $groups { '{0,-40} {1,4} runs, best {2} badges' -f $_.Name, $_.Count, ($_.Group | ForEach-Object { [int]$_.Badges } | Measure-Object -Maximum).Maximum } } else { $groups[0] }
+    if (-not $g) { return }
+    $which = $g.Name; $runs = @($g.Group)
+    $played = @($runs | Where-Object Pokemon)
+    Say "`n=== $which ===" Cyan
+    Say "  Runs saved      $($runs.Count)$(if ($runs.Count -gt $played.Count) { " ($($runs.Count - $played.Count) restarted before getting a Pokemon)" })" White
+    if (-not $played) { return }
+    $count = { param($r) @($played | Where-Object Result -eq $r).Count }
+    Say "  Won / lost / quit   $(& $count 'Won') / $(& $count 'Lost') / $(& $count 'Quit')" White
+    Say ('  Average         level {0:0.#}, {1:0.#} badges, {2:0.#} trainers beaten' -f ($played | Measure-Object Level -Average).Average, ($played | Measure-Object Badges -Average).Average, ($played | Measure-Object Trainers -Average).Average) White
+    $min = ($played | ForEach-Object { [int]$_.Minutes } | Measure-Object -Sum).Sum
+    Say ('  Time played     {0:0.#} hours, {1:0} minutes per run' -f ($min / 60), ($min / $played.Count)) White
+    $line = { param($r) "#$($r.Run)  $($r.Pokemon) Lv.$($r.Level), $($r.Badges) badge$(if ($r.Badges -ne '1') { 's' }), $($r.Result.ToLower())$(if ($r.BeatenBy) { " to $($r.BeatenBy)" })$(if ($r.Location) { " ($($r.Location))" })" }
+    Say "`n  Best runs" Cyan
+    $played | Sort-Object { $_.Result -eq 'Won' }, { [int]$_.Badges }, { [int]$_.Trainers }, { [int]$_.Level } -Descending | Select-Object -First 3 | ForEach-Object { Say "    $(& $line $_)" White }
+    Say "`n  Runs that got at least this many badges" Cyan
+    foreach ($b in 1..8) {
+        $n = @($played | Where-Object { [int]$_.Badges -ge $b }).Count
+        if ($n) { Say ('    {0}  {1,4}  {2,3:0}%  {3}' -f $b, $n, (100 * $n / $played.Count), ('#' * [math]::Ceiling(30 * $n / $played.Count))) White }
+        elseif ($b -eq 1) { Say '    None yet' White }
+    }
+    $top = { param($title, $values)
+        $g = @($values | Where-Object { $_ } | Group-Object | Sort-Object @{ e = 'Count'; Descending = $true }, Name | Select-Object -First 5)
+        if ($g) { Say "`n  $title" Cyan; $g | ForEach-Object { Say ('    {0,4}x  {1}' -f $_.Count, $_.Name) White } } }
+    & $top 'Most used Pokemon' $played.Pokemon
+    & $top 'Beaten most by' @($played.BeatenBy | Where-Object { $_ } | ForEach-Object { $_ -replace ': .*$' })
+    & $top 'Runs end most often at' @($played | Where-Object Result -eq 'Lost').Location
+    Say "`n  Last runs" Cyan
+    $played | Select-Object -Last 5 | ForEach-Object { Say "    $(& $line $_)" White }
+    Say "`n  Everything is in $file (opens in Excel; close it there before pressing New Run)."
+}
+
 while ($true) {
     $list = @(ReadProfiles | Sort-Object Name)
     Say "`n==================== IRONMON MANAGER ====================" Cyan
     if (-not $list) { Say '  No profiles yet. Press C to create one.' }
     for ($i = 0; $i -lt $list.Count; $i++) { Say ('   {0,2}. {1,-40} {2,5} attempts' -f ($i + 1), $list[$i].Name, (Attempts $list[$i])) White }
-    Say "`n   C  Create a profile (game, rules, icon, shortcut)`n   E  Edit a profile's rules`n   D  Delete a profile`n   O  Open a folder or program`n   Q  Quit"
+    Say "`n   C  Create a profile (game, rules, icon, shortcut)`n   E  Edit a profile's rules`n   D  Delete a profile`n   S  Run stats`n   O  Open a folder or program`n   Q  Quit"
     $k = (Read-Host "`nType a number to play, or a letter").Trim()
     try {
         $x = 0
@@ -206,6 +245,7 @@ while ($true) {
         elseif ($k -eq 'c') { CreateProfile }
         elseif ($k -eq 'e') { EditProfile }
         elseif ($k -eq 'd') { DeleteProfile }
+        elseif ($k -eq 's') { ShowStats }
         elseif ($k -eq 'o') { OpenThing }
         elseif ($k -eq 'q') { exit }
     } catch { Say "`n  $($_.Exception.Message)" Red }

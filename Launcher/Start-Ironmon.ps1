@@ -61,6 +61,19 @@ if ($Profile) {
     $p = $profiles | Where-Object { $_.GUID -eq $guid }
 }
 
+# Run History (Tools\RunHistory.lua) is a tracker extension: put the current one in place and switch it on once.
+# Switched off in the tracker's settings it stays off. Never a reason not to play.
+try {
+    $ext = Join-Path $tracker 'extensions'
+    New-Item -ItemType Directory -Force $ext | Out-Null
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Tools\RunHistory.lua') $ext -Force
+    if ($ini -notmatch '(?m)^RunHistory=') {
+        $ini = if ($ini -match '(?m)^\[extensions\]') { [regex]::Replace($ini, '(?m)^\[extensions\][^\r\n]*', "[extensions]`r`nRunHistory=true") }
+               else { $ini.TrimEnd() + "`r`n`r`n[extensions]`r`nRunHistory=true`r`n" }
+        [IO.File]::WriteAllText($iniPath, $ini)
+    }
+} catch {}
+
 if (-not $Rom) {
     if ($p -and $p.Paths.CurrentRom -and (Test-Path -LiteralPath $p.Paths.CurrentRom)) { $Rom = $p.Paths.CurrentRom }
     elseif ($p -and $p.Paths.Rom -and (Test-Path -LiteralPath $p.Paths.Rom))          { $Rom = $p.Paths.Rom }

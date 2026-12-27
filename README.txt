@@ -29,6 +29,7 @@ Folders
                           Start Ironmon.bat   double-click = last used profile; drag a ROM onto it = that ROM
                           Icons\              shortcut icons + Make-Icon.ps1 to make more
                           Tools\RnqsTool      reads and changes .rnqs rules for the Manager
+                          Tools\RunHistory.lua  tracker extension that adds each run to IronmonTracker\Run History.csv (S in the Manager)
   Patches\                ROM patches by DrMaple, downloaded when needed (links are in Launcher\catalog.json); not in git or the zip
   decomps\                pokefirered decomp project
   Archive\                old ROMs, old settings, zips, leftovers from deleted profiles, backups
