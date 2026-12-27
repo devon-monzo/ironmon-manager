@@ -1,0 +1,18 @@
+# Allowlist: ignore everything, then opt in our own files.
+# This folder also holds ROMs, saves, BizHawk, the tracker and the randomizer; none of that belongs in git.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.txt
+!/README.md
+!/Launcher/
+!/Patches/
+!/Randomizer Settings/
+
+# Safety net, wherever they turn up
+*.gba
+*.sav
+*.SaveRAM
+*.State
+*.zip
+kit.json

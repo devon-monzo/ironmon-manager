@@ -1,0 +1,4 @@
+# Windows scripts: keep the exact bytes (CRLF) on every machine
+* -text
+*.ps1 diff
+*.bat diff
