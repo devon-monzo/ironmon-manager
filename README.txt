@@ -35,10 +35,10 @@ Folders
 
 Sharing with a friend (dist\Ironmon-Kit.zip)
   Run Launcher\Build-Kit.ps1 (or K in the Manager) to rebuild dist\Ironmon-Kit.zip after any change.
-  The zip has the tracker, randomizer, settings, launcher and icons, but no ROMs, patches, saves or BizHawk.
+  The zip only has Setup, the Manager, the official rulesets and icons. Setup downloads everything else.
   Your own rules (anything not named "<game> Ironmon ...") stay out of the zip and out of git. Send a friend the .rnqs
   file instead; the Manager can create a profile from it.
-  Your friend unzips it and runs Setup.bat: they pick games and shortcuts, Setup downloads BizHawk and Java,
+  Your friend unzips it and runs Setup.bat: they pick games and shortcuts, Setup finds or downloads the programs,
   asks for their clean ROMs and patches them. Setup source: Launcher\Kit\.
   Games, run types, patches and checksums are listed in Launcher\catalog.json. To add a run type: add it there, then
   add "<game> <run type>.rnqs" to Randomizer Settings and "<game> <run type>.ico" to Launcher\Icons, for every game.

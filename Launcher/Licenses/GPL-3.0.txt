@@ -1,6 +1,5 @@
-Universal Pokemon Randomizer ZX 4.6.1, by Ajarmar and contributors, based on the Universal Pokemon Randomizer by Dabomstew.
-PokeRandoZX.jar is their unmodified release. It is licensed under the GNU General Public License, version 3 (below).
-Source code: https://github.com/Ajarmar/universal-pokemon-randomizer-zx/tree/v4.6.1
+Launcher\Tools\RnqsTool (source included) uses the Universal Pokemon Randomizer ZX and is under the GNU General Public License,
+version 3, like the randomizer itself: https://github.com/Ajarmar/universal-pokemon-randomizer-zx
 
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007

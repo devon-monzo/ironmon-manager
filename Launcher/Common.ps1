@@ -133,13 +133,14 @@ function AddRom($path) {
     try { foreach ($e in $z.Entries) { if ($e.Name -like '*.gba') { [IO.Compression.ZipFileExtensions]::ExtractToFile($e, (Join-Path $clean $e.Name), $true) } } }
     finally { $z.Dispose() }
 }
-function PickRom($g) {
+function PickFile($title, $filter) {
     Add-Type -AssemblyName System.Windows.Forms
     $d = New-Object Windows.Forms.OpenFileDialog
-    $d.Title = "Pick your clean $($g.name) ROM"; $d.Filter = 'GBA ROM or zip (*.gba;*.zip)|*.gba;*.zip'
+    $d.Title = $title; $d.Filter = $filter
     $owner = New-Object Windows.Forms.Form -Property @{ TopMost = $true }
-    try { if ($d.ShowDialog($owner) -eq 'OK') { AddRom $d.FileName } } finally { $owner.Dispose(); $d.Dispose() }
+    try { if ($d.ShowDialog($owner) -eq 'OK') { $d.FileName } } finally { $owner.Dispose(); $d.Dispose() }
 }
+function PickRom($g) { $f = PickFile "Pick your clean $($g.name) ROM" 'GBA ROM or zip (*.gba;*.zip)|*.gba;*.zip'; if ($f) { AddRom $f } }
 
 # In plain words, why a file is not the clean ROM we want. Nothing if it's a different game we know about.
 function WhyNot($file, $g) {

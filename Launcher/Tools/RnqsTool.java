@@ -1,4 +1,4 @@
-// Uses the Universal Pokemon Randomizer ZX (GPL-3.0), so this file is GPL-3.0 as well.
+// Uses the Universal Pokemon Randomizer ZX (GPL-3.0), so this file is GPL-3.0 as well (see Launcher/Licenses).
 import com.dabomstew.pkrandom.Settings;
 import java.io.*;
 

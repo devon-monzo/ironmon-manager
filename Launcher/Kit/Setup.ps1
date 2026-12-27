@@ -16,6 +16,13 @@ $bizhawk = @{ Page = 'https://github.com/TASEmulators/BizHawk/releases/tag/2.11'
 $jre     = @{ Page = 'https://adoptium.net/temurin/releases/?os=windows&package=jre&version=8'
               Url  = 'https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u514-b01/OpenJDK8U-jre_x64_windows_hotspot_8u514b01.zip'
               Sha256 = '24c1162da5716dc261a57544a9a97ab302f5b3bd425ebea68769a39a29af3efe' }
+$rando   = @{ Page = 'https://github.com/Ajarmar/universal-pokemon-randomizer-zx/releases/tag/v4.6.1'
+              Url  = 'https://github.com/Ajarmar/universal-pokemon-randomizer-zx/releases/download/v4.6.1/PokeRandoZX-v4_6_1.zip'
+              Sha256 = '26051fe8a6665ea0582dfcd4d1c3e4889da42a2f731f5fc530fff0cb691a43fd' }
+# The tracker is the exception: Setup gets the newest release. This one is the fallback if GitHub can't say what the newest is.
+$trackerPin = @{ Version = [version]'9.4.0'; Page = 'https://github.com/besteon/Ironmon-Tracker/releases/latest'
+              Url  = 'https://github.com/besteon/Ironmon-Tracker/releases/download/v9.4.0/Ironmon-Tracker.zip'
+              Sha256 = '7b22dc7a2802e8a2138df046e126730a7195f6d87638d9cfbd02d3160b6899f8' }
 $vcredist = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
 
 function Done($code = 0) { if (-not $Yes) { Read-Host "`nPress Enter to close" | Out-Null }; try { Stop-Transcript | Out-Null } catch {}; exit $code }
@@ -113,23 +120,123 @@ Step 'Visual C++ Redistributable (BizHawk needs it)' @(
     } finally { Remove-Item -LiteralPath $exe -ErrorAction SilentlyContinue }
 } -autoText 'Downloads and runs Microsoft''s installer. Windows will ask for permission: click Yes.' | Out-Null
 
-function FindEmu {
-    if ($cfg -and $cfg.EmuHawk -and (Test-Path -LiteralPath $cfg.EmuHawk)) { return $cfg.EmuHawk }
-    foreach ($dir in @($root, (Split-Path $root), [Environment]::GetFolderPath('Desktop'), (Join-Path $env:USERPROFILE 'Downloads'), $env:USERPROFILE, 'C:\')) {
-        $hit = Get-ChildItem -LiteralPath $dir -Directory -Filter 'BizHawk*' -ErrorAction SilentlyContinue | ForEach-Object {
-                   $_.FullName; Get-ChildItem -LiteralPath $_.FullName -Directory -ErrorAction SilentlyContinue | ForEach-Object FullName } |
-               ForEach-Object { Join-Path $_ 'EmuHawk.exe' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-        if ($hit) { return $hit }
+# Every BizHawk on this PC we can find, best first: this kit's own, then newest version
+function FindEmus {
+    $try = @(Join-Path $bhDir 'EmuHawk.exe') + @(Get-Process EmuHawk -ErrorAction SilentlyContinue | ForEach-Object Path)
+    # Windows remembers each program that was ever started, so this finds it in any folder, on any drive
+    foreach ($key in 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache',
+                     'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store') {
+        $try += @((Get-Item $key -ErrorAction SilentlyContinue).Property | Where-Object { $_ -match '^(.+\\EmuHawk\.exe)' } | ForEach-Object { $_ -replace '(?i)(\\EmuHawk\.exe).*$', '$1' })
+    }
+    # Never started yet: look for a BizHawk folder in the usual places, on every drive
+    $dirs = @($root, (Split-Path $root), [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('MyDocuments'), (Join-Path $env:USERPROFILE 'Downloads'), $env:USERPROFILE, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)
+    foreach ($d in [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }) { $dirs += $d.Name, (Join-Path $d.Name 'Games'), (Join-Path $d.Name 'Emulators') }
+    foreach ($dir in $dirs | Where-Object { $_ -and (Test-Path -LiteralPath $_) }) {
+        $try += @(Get-ChildItem -LiteralPath $dir -Directory -Filter '*BizHawk*' -ErrorAction SilentlyContinue | ForEach-Object {
+            $_.FullName; Get-ChildItem -LiteralPath $_.FullName -Directory -ErrorAction SilentlyContinue | ForEach-Object FullName } | ForEach-Object { Join-Path $_ 'EmuHawk.exe' })
+    }
+    $try | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Sort-Object -Unique | ForEach-Object {
+        [pscustomobject]@{ Path = $_; Version = EmuVersion $_; Own = $_ -like "$root\*" }
+    } | Sort-Object @{ e = 'Own'; Descending = $true }, @{ e = 'Version'; Descending = $true }
+}
+function EmuVersion($exe) { $v = (Get-Item -LiteralPath $exe).VersionInfo; [version]('{0}.{1}.{2}' -f $v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart) }
+$minEmu = [version]'2.8.0'    # older ones don't run the tracker properly
+$dlEmu  = { InstallZip $bizhawk $bhDir 'EmuHawk.exe' }
+
+$emu = if ($cfg -and $cfg.EmuHawk -and (Test-Path -LiteralPath $cfg.EmuHawk)) { $cfg.EmuHawk }    # chosen last time
+if (-not $emu) {
+    $found = @(FindEmus)
+    $old   = @($found | Where-Object { $_.Version -lt $minEmu })
+    $found = @($found | Where-Object { $_.Version -ge $minEmu })
+    foreach ($o in $old) { Say "      BizHawk $($o.Version) in $(Split-Path $o.Path) is too old for the tracker" Yellow }
+    if ($found -and ($Yes -or $found[0].Own)) { $emu = $found[0].Path }
+    while (-not $emu) {
+        Say "`n=== BizHawk / EmuHawk (the emulator) ===" Cyan
+        if ($found) {
+            Say '  You already have BizHawk:' White
+            for ($i = 0; $i -lt $found.Count; $i++) { Say ('   {0,2}. version {1}   {2}' -f ($i + 1), $found[$i].Version, (Split-Path $found[$i].Path)) White }
+            $k = (Read-Host "`nPress Enter to use number 1, type another number, P to pick a different EmuHawk.exe, or D to download a separate copy for this kit").Trim()
+            if ($k -eq '') { $k = '1' }
+        } else {
+            if ($Yes) { break }
+            Say "  No BizHawk found on this PC. Setup can download version 2.11 (about 90 MB) from its official GitHub page into this kit." White
+            $k = (Read-Host "`nPress Enter to download it, or P if you do have it, to pick your EmuHawk.exe").Trim()
+            if ($k -eq '') { $k = 'd' }
+        }
+        $x = 0
+        if ($k -match '^[dD]') { break }
+        if ($k -match '^[pP]') {
+            $f = PickFile 'Pick your EmuHawk.exe' 'EmuHawk.exe|EmuHawk.exe'
+            if ($f) { if ((EmuVersion $f) -ge $minEmu) { $emu = $f } else { Say "  That is version $(EmuVersion $f); the tracker needs $minEmu or newer." Yellow } }
+        }
+        elseif ([int]::TryParse($k, [ref]$x) -and $x -ge 1 -and $x -le $found.Count) { $emu = $found[$x - 1].Path }
+        else { Say "  Didn't understand '$k'." Yellow }
     }
 }
-Step 'BizHawk 2.11 / EmuHawk (the emulator)' @(
-    "1. Go to: $($bizhawk.Page)"
-    '2. Under "Assets", download  BizHawk-2.11-win-x64.zip'
-    '3. Right-click it -> Extract All... and extract it INTO this folder (make it if needed):'
-    "      $bhDir"
-    "   so that this file exists:  $bhDir\EmuHawk.exe"
-) { $script:emu = FindEmu; [bool]$script:emu } $bizhawk.Page -auto { InstallZip $bizhawk $bhDir 'EmuHawk.exe' } -autoText 'Downloads BizHawk 2.11 (about 90 MB) from its official GitHub page into this kit.' | Out-Null
+if (-not $emu) {
+    $own = Join-Path $bhDir 'EmuHawk.exe'
+    if (-not (Test-Path -LiteralPath $own)) { try { & $dlEmu } catch { Say "  That didn't work: $($_.Exception.Message)`n  Here is how to do it by hand:" Yellow } }
+    Step 'BizHawk 2.11 / EmuHawk (the emulator)' @(
+        "1. Go to: $($bizhawk.Page)"
+        '2. Under "Assets", download  BizHawk-2.11-win-x64.zip'
+        '3. Right-click it -> Extract All... and extract it INTO this folder (make it if needed):'
+        "      $bhDir"
+        "   so that this file exists:  $own"
+    ) { Test-Path -LiteralPath $own } $bizhawk.Page | Out-Null
+    $emu = $own
+} else { Say "  OK  BizHawk $(EmuVersion $emu)" Green }
 Say "      using $emu"
+
+# --- Tracker and randomizer ---------------------------------------------------------------------
+function LatestTracker {
+    try {
+        $r = Invoke-RestMethod -Uri 'https://api.github.com/repos/besteon/Ironmon-Tracker/releases/latest' -UseBasicParsing -TimeoutSec 20
+        $a = $r.assets | Where-Object name -eq 'Ironmon-Tracker.zip' | Select-Object -First 1
+        if ($a) { return @{ Version = [version]($r.tag_name -replace '^v', ''); Page = $trackerPin.Page; Url = $a.browser_download_url; Sha256 = ($a.digest -replace '^sha256:', '') } }
+    } catch { Say "      Couldn't ask GitHub for the newest tracker, using $($trackerPin.Version)" Yellow }
+    $trackerPin
+}
+function TrackerVersion {
+    $f = Join-Path $tracker 'ironmon_tracker\Main.lua'
+    if ((Test-Path -LiteralPath $f) -and (Test-Path -LiteralPath (Join-Path $tracker 'Ironmon-Tracker.lua')) -and
+        [IO.File]::ReadAllText($f) -match 'Main\.Version\s*=\s*\{\s*major\s*=\s*"(\d+)",\s*minor\s*=\s*"(\d+)",\s*patch\s*=\s*"(\d+)"') { [version]"$($matches[1]).$($matches[2]).$($matches[3])" }
+}
+# Copies the release over what's there. Saves, notes, attempts, settings and profiles aren't in a release, so they stay.
+function InstallTracker($t) {
+    $tmp = "$tracker.new"
+    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+    try {
+        InstallZip $t $tmp 'Ironmon-Tracker.lua'
+        & robocopy.exe $tmp $tracker /E /NFL /NDL /NJH /NJS /NP | Out-Null
+        if ($LASTEXITCODE -ge 8) { throw "couldn't copy the tracker into $tracker" }
+    } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force } }
+}
+$latest = LatestTracker
+$have = TrackerVersion
+if ($have -and $latest.Version -gt $have -and -not $Yes) {
+    Say "`n=== Ironmon Tracker update ===" Cyan
+    Say "  You have $have, the newest is $($latest.Version). Your saves, attempts, notes and settings are kept." White
+    if ((Read-Host "`nPress Enter to update, S to keep $have") -notmatch '^[sS]') {
+        try { InstallTracker $latest; $have = TrackerVersion } catch { Say "  The update didn't work, continuing with what you have: $($_.Exception.Message)" Yellow }
+    }
+}
+if (-not $have) { try { InstallTracker $latest } catch { Say "  That didn't work: $($_.Exception.Message)" Yellow } }
+Step 'Ironmon Tracker' @(
+    "1. Go to: $($latest.Page)"
+    '2. Under "Assets", download  Ironmon-Tracker.zip  and open it'
+    '3. Copy what is inside its Ironmon-Tracker folder INTO this folder (make it if needed):'
+    "      $tracker"
+) { [bool](TrackerVersion) } $latest.Page | Out-Null
+Say "      version $(TrackerVersion)"
+foreach ($d in 'saved_games', 'backup_saves', 'tracker_notes', 'gachamon') { New-Item -ItemType Directory -Force (Join-Path $tracker $d) | Out-Null }
+if (-not (Test-Path -LiteralPath (Join-Path $tracker 'Settings.ini'))) { Copy-Item -LiteralPath (Join-Path $root 'Launcher\Tracker Settings.ini') (Join-Path $tracker 'Settings.ini') }
+
+if (-not (Test-Path -LiteralPath $jar)) { try { InstallZip $rando (Split-Path $jar) 'PokeRandoZX.jar' } catch { Say "  That didn't work: $($_.Exception.Message)" Yellow } }
+Step 'Universal Pokemon Randomizer ZX 4.6.1' @(
+    "1. Go to: $($rando.Page)"
+    '2. Under "Assets", download  PokeRandoZX-v4_6_1.zip  and extract it INTO this folder (make it if needed):'
+    "      $(Split-Path $jar)"
+) { Test-Path -LiteralPath $jar } $rando.Page | Out-Null
 
 # --- ROMs ---------------------------------------------------------------------------------------
 $ready = @{}

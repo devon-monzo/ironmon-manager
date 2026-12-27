@@ -12,8 +12,10 @@ IRONMON KIT
    Ultimate, Kaizo, Survival and Super Kaizo (rules: https://ironmon.gg). Want your own? See below.
 
    Setup then gets everything ready. Anything you already have is ticked off automatically:
-     - Java                       downloaded into this kit's folder
-     - BizHawk 2.11 (EmuHawk)     downloaded into this kit's folder
+     - BizHawk (EmuHawk)          finds the one you have, wherever it is, or downloads 2.11
+     - Ironmon Tracker            downloads the newest version
+     - Randomizer                 downloads Universal Pokemon Randomizer ZX 4.6.1
+     - Java                       downloaded into this kit's folder if you don't have it
      - Visual C++ Redistributable Microsoft's installer; Windows asks for permission, click Yes
      - .NET Framework 4.8         Windows 10/11 already has it
      - Your ROMs                  press P to pick each one, or put them in ROMs\Clean yourself
@@ -25,7 +27,7 @@ IRONMON KIT
 4. Double-click a shortcut to play. Close BizHawk before switching to another one.
    When you lose, press the tracker's New Run combo (A + B + Start) for the next seed.
 
-Run Setup.bat again any time: to add or remove shortcuts, after moving this folder, or if one stops working.
+Run Setup.bat again any time: to add or remove shortcuts, to update the tracker, after moving this folder, or if one stops working.
 Unticking one only removes its shortcut; its attempts and saves stay. If Setup fails, Setup.log says why.
 Start the game from the shortcuts, not EmuHawk.exe, or New Run may not find Java.
 
@@ -68,9 +70,9 @@ This kit only puts other people's work together:
   Faster FireRed and Faster Emerald, by DrMaple (with thanks to fusecv and Swoadz)
       https://github.com/DrMaple  (not included: Setup downloads them from DrMaple's releases)
   Ironmon Tracker, by besteon and contributors
-      https://github.com/besteon/Ironmon-Tracker  (included, MIT licence)
+      https://github.com/besteon/Ironmon-Tracker  (downloaded by Setup; its ruleset files and sprites are included, MIT licence)
   Universal Pokemon Randomizer ZX, by Ajarmar and contributors, based on Dabomstew's randomizer
-      https://github.com/Ajarmar/universal-pokemon-randomizer-zx  (included, GPL-3.0 licence)
+      https://github.com/Ajarmar/universal-pokemon-randomizer-zx  (downloaded by Setup, GPL-3.0 licence)
   BizHawk, by TASEmulators
       https://github.com/TASEmulators/BizHawk  (downloaded by Setup)
   Ironmon challenge, by iateyourpie and the Ironmon community
