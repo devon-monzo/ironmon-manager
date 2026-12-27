@@ -27,7 +27,7 @@ ROMs are never committed or packed: `.gitignore` is an allowlist, and the build 
 To publish a new version, build, commit and push, then:
 
 ```sh
-gh release create v1.2 "dist/Ironmon-Kit.zip" --generate-notes
+gh release create v1.3 "dist/Ironmon-Kit.zip" --generate-notes
 ```
 
 ## Where things are
