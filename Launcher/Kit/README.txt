@@ -19,8 +19,8 @@ IRONMON KIT
      - Your ROMs                  press P to pick each one, or put them in ROMs\Clean yourself
    If a download fails, or you'd rather do it yourself, it shows the steps and waits.
 
-   Only clean, unpatched ROMs are needed. FireRed and Emerald have a speed-up patch in the Patches folder;
-   Setup applies it to a copy. The other games are played as they are.
+   Only clean, unpatched ROMs are needed. For FireRed and Emerald, Setup downloads DrMaple's "Faster"
+   patch and applies it to a copy. The other games are played as they are.
 
 4. Double-click a shortcut to play. Close BizHawk before switching to another one.
    When you lose, press the tracker's New Run combo (A + B + Start) for the next seed.
@@ -60,3 +60,19 @@ Two ways to make your own copy:
       https://github.com/pret/pokefirered   make firered_rev1, or make leafgreen_rev1
       https://github.com/pret/pokeruby      make ruby_rev2, or make sapphire_rev2
       https://github.com/pret/pokeemerald   make
+
+
+CREDITS
+-------
+This kit only puts other people's work together:
+  Faster FireRed and Faster Emerald, by DrMaple (with thanks to fusecv and Swoadz)
+      https://github.com/DrMaple  (not included: Setup downloads them from DrMaple's releases)
+  Ironmon Tracker, by besteon and contributors
+      https://github.com/besteon/Ironmon-Tracker  (included, MIT licence)
+  Universal Pokemon Randomizer ZX, by Ajarmar and contributors, based on Dabomstew's randomizer
+      https://github.com/Ajarmar/universal-pokemon-randomizer-zx  (included, GPL-3.0 licence)
+  BizHawk, by TASEmulators
+      https://github.com/TASEmulators/BizHawk  (downloaded by Setup)
+  Ironmon challenge, by iateyourpie and the Ironmon community
+      https://ironmon.gg  (the rules)
+Not affiliated with Nintendo, Game Freak or The Pokemon Company.

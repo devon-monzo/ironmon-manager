@@ -86,7 +86,6 @@ function CreateProfile {
     NeedClosed
     $g = Pick 'Create a profile: which game?' $catalog.games { "$($_.name)$(if (-not (Test-Path -LiteralPath (Join-Path $roms $_.rom))) { '   (needs a clean ROM)' })" }
     if (-not $g) { return }
-    if (-not (RomStep $g)) { return }
 
     # Start from: this game's rules, your own rules for other games, the tracker's community ones, or a file.
     # (Other games' official rules are left out: they are the same rulesets.)
@@ -100,6 +99,10 @@ function CreateProfile {
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Can't find $path" }
         $base = Get-Item -LiteralPath $path
     }
+    # Rules made from Standard or Ultimate keep the ROM those use, also when copied from one of your own profiles
+    $spec = if ($base.DirectoryName -eq $rs -and $official -contains $base.BaseName) { SpecFor $g ($base.BaseName.Substring($g.name.Length + 1)) }
+            else { OwnSpec $g (ReadProfiles | Where-Object Name -eq $base.BaseName | Select-Object -First 1) }
+    if (-not (RomStep $g @($spec))) { return }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ironmon-' + [guid]::NewGuid().ToString('N') + '.rnqs')
     Copy-Item -LiteralPath $base.FullName $tmp
     try {
@@ -120,7 +123,7 @@ function CreateProfile {
         }
         $over = if ($reuse -and $official -contains $name) { ($catalog.runTypes | Where-Object { "$($g.name) $($_.name)" -eq $name }).over } else { PickOver }
         if (-not $over) { return }
-        $p = NewProfile $name $g $over
+        $p = NewProfile $name $g $over $spec.rom
         Say "`nMaking the first randomized game (10-20 seconds)..." Cyan
         if (-not $reuse) { Copy-Item -LiteralPath $tmp $to }
         try { FirstRom $p | Out-Null }

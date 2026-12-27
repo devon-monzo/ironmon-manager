@@ -24,11 +24,10 @@ foreach ($k in $clear.Keys) { $v = $clear[$k]; $ini = [regex]::Replace($ini, "(?
 # Randomizer (its config.ini only holds your own folder paths)
 RC "$P\PokeRandoZX-v4_6_1" "$kit\PokeRandoZX-v4_6_1" -xf @('config.ini','error_*.txt')
 # Only the official rulesets: your own rules and icons stay out of the kit.
-# Everything in the catalog must have its settings, icon and patch, or a friend's Setup would break on it
+# Everything in the catalog must have its settings and icon, or a friend's Setup would break on it
 $catalog = Get-Content "$P\Launcher\catalog.json" -Raw | ConvertFrom-Json
-New-Item -ItemType Directory -Force "$kit\Randomizer Settings","$kit\Launcher\Icons","$kit\Launcher\Tools","$kit\Patches","$kit\ROMs\Clean" | Out-Null
+New-Item -ItemType Directory -Force "$kit\Randomizer Settings","$kit\Launcher\Icons","$kit\Launcher\Tools","$kit\ROMs\Clean" | Out-Null
 foreach ($g in $catalog.games) {
-    if ($g.patch) { Copy-Item -LiteralPath "$P\Patches\$($g.patch)" "$kit\Patches\" }
     foreach ($t in $catalog.runTypes) {
         $n = "$($g.name) $($t.name)"
         Copy-Item -LiteralPath "$P\Randomizer Settings\$n.rnqs" "$kit\Randomizer Settings\"
@@ -39,8 +38,9 @@ Copy-Item "$P\Launcher\Icons\Make-Icon.ps1","$P\Launcher\Icons\Ironmon Manager.i
 Copy-Item "$P\Launcher\Start-Ironmon.ps1","$P\Launcher\Start Ironmon.bat","$P\Launcher\catalog.json","$P\Launcher\Common.ps1","$P\Launcher\Manager.ps1","$P\Launcher\Ironmon Manager.bat" "$kit\Launcher\"
 Copy-Item "$P\Launcher\Tools\*.class","$P\Launcher\Tools\*.java" "$kit\Launcher\Tools\"
 Copy-Item "$PSScriptRoot\Kit\Setup.ps1","$PSScriptRoot\Kit\Setup.bat","$PSScriptRoot\Kit\README.txt" "$kit\"
-# Safety net: no ROMs or saves may end up in the zip
-$bad = Get-ChildItem $kit -Recurse -File -Include *.gba,*.sav,*.SaveRAM,*.State
+Copy-Item "$PSScriptRoot\Kit\Licenses\PokeRandoZX LICENSE.txt" "$kit\PokeRandoZX-v4_6_1\LICENSE.txt"
+# Safety net: no ROMs, saves or patches (not ours to pass on; Setup downloads them) may end up in the zip
+$bad = Get-ChildItem $kit -Recurse -File -Include *.gba,*.ips,*.ups,*.bps,*.sav,*.SaveRAM,*.State
 if ($bad) { throw "Refusing to build, found: $($bad.FullName -join ', ')" }
 New-Item -ItemType Directory -Force (Split-Path $zip) | Out-Null
 Remove-Item $zip -ErrorAction SilentlyContinue

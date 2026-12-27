@@ -6,7 +6,6 @@
 !/README.txt
 !/README.md
 !/Launcher/
-!/Patches/
 !/Randomizer Settings/
 
 # Only the official rulesets are part of the project. Personal rules and their icons stay on this PC.
@@ -23,4 +22,7 @@
 *.SaveRAM
 *.State
 *.zip
+*.ips
+*.ups
+*.bps
 kit.json

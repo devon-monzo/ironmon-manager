@@ -29,13 +29,13 @@ Folders
                           Start Ironmon.bat   double-click = last used profile; drag a ROM onto it = that ROM
                           Icons\              shortcut icons + Make-Icon.ps1 to make more
                           Tools\RnqsTool      reads and changes .rnqs rules for the Manager
-  Patches\                ROM patch files the friend kit uses (file names are in Launcher\catalog.json)
+  Patches\                ROM patches by DrMaple, downloaded when needed (links are in Launcher\catalog.json); not in git or the zip
   decomps\                pokefirered decomp project
   Archive\                old ROMs, old settings, zips, leftovers from deleted profiles, backups
 
 Sharing with a friend (dist\Ironmon-Kit.zip)
   Run Launcher\Build-Kit.ps1 (or K in the Manager) to rebuild dist\Ironmon-Kit.zip after any change.
-  The zip has the tracker, randomizer, settings, launcher, icons and patches, but no ROMs, saves or BizHawk.
+  The zip has the tracker, randomizer, settings, launcher and icons, but no ROMs, patches, saves or BizHawk.
   Your own rules (anything not named "<game> Ironmon ...") stay out of the zip and out of git. Send a friend the .rnqs
   file instead; the Manager can create a profile from it.
   Your friend unzips it and runs Setup.bat: they pick games and shortcuts, Setup downloads BizHawk and Java,

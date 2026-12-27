@@ -7,8 +7,6 @@ param(
     [string]$Desktop = [Environment]::GetFolderPath('Desktop')
 )
 $ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'    # Invoke-WebRequest is very slow with its progress bar on
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 . (Join-Path $PSScriptRoot 'Launcher\Common.ps1')
 
 # Pinned downloads: the versions the kit was tested with, checked against the publishers' SHA-256
@@ -22,16 +20,6 @@ $vcredist = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
 
 function Done($code = 0) { if (-not $Yes) { Read-Host "`nPress Enter to close" | Out-Null }; try { Stop-Transcript | Out-Null } catch {}; exit $code }
 function Fail($m) { Say "`n$m" Red; Say "(Details are in $root\Setup.log)"; Done 1 }
-function Download($url, $sha256) {
-    $file = Join-Path ([IO.Path]::GetTempPath()) ('ironmonkit-' + [guid]::NewGuid().ToString('N') + [IO.Path]::GetExtension($url))
-    Say "      downloading $url"
-    Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing
-    if ($sha256 -and (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $sha256) {
-        Remove-Item -LiteralPath $file; throw 'the download is damaged or not the expected file (checksum mismatch)'
-    }
-    $file
-}
-
 # Unpacks next to the destination first, so an interrupted run never leaves a half-filled folder behind
 function InstallZip($src, $dest, $exe) {
     $zip = Download $src.Url $src.Sha256
@@ -65,14 +53,14 @@ $cfg = if (Test-Path -LiteralPath $kitCfg) { Get-Content -LiteralPath $kitCfg -R
 $existing = @(ReadProfiles)
 
 $all = @(foreach ($g in $catalog.games) { foreach ($t in $catalog.runTypes) {
-    [pscustomobject]@{ Name = "$($g.name) $($t.name)"; About = $t.about; On = $false; Group = $g.name; Game = $g; Over = $t.over }
+    [pscustomobject]@{ Name = "$($g.name) $($t.name)"; About = $t.about; On = $false; Group = $g.name; Game = $g; Over = $t.over; Spec = (SpecFor $g $t.name) }
 } }
 # Profiles made with the Manager: listed too, so a moved or shared folder can be repaired
 foreach ($e in $existing) {
     $g = $catalog.games | Where-Object version -eq $e.GameVersion | Select-Object -First 1
     $official = $g -and (@($catalog.runTypes | ForEach-Object { "$($g.name) $($_.name)" }) -contains $e.Name)
     if ($g -and -not $official -and (Test-Path -LiteralPath (Join-Path $rs "$($e.Name).rnqs"))) {
-        [pscustomobject]@{ Name = $e.Name; About = 'your own'; On = $false; Group = $g.name; Game = $g; Over = $e.GameOverCondition }
+        [pscustomobject]@{ Name = $e.Name; About = 'your own'; On = $false; Group = $g.name; Game = $g; Over = $e.GameOverCondition; Spec = (OwnSpec $g $e) }
     }
 })
 $all = @($catalog.games | ForEach-Object { $n = $_.name; $all | Where-Object Group -eq $n })
@@ -146,14 +134,15 @@ Say "      using $emu"
 # --- ROMs ---------------------------------------------------------------------------------------
 $ready = @{}
 foreach ($g in $catalog.games | Where-Object { $chosen.Group -contains $_.name }) {
-    if (RomStep $g) { $ready[$g.name] = $true }
+    $n = $g.name
+    if (RomStep $g @(($chosen | Where-Object Group -eq $n).Spec | Sort-Object rom -Unique)) { $ready[$g.name] = $true }
 }
 if ($ready.Count -eq 0) { Fail 'No ROMs are set up, so there is nothing to play yet. Run Setup again once you have one.' }
 
 # --- Profiles, first ROMs, shortcuts -------------------------------------------------------------
 Say "`nCreating tracker profiles..." Cyan
 $play = @($chosen | Where-Object { $ready.ContainsKey($_.Group) })
-$made = @(foreach ($p in $play) { NewProfile $p.Name $p.Game $p.Over ($existing | Where-Object Name -eq $p.Name | Select-Object -First 1) })
+$made = @(foreach ($p in $play) { NewProfile $p.Name $p.Game $p.Over $p.Spec.rom ($existing | Where-Object Name -eq $p.Name | Select-Object -First 1) })
 WriteProfiles (@($existing) + $made)    # same id = replaced; everything else already there stays
 $ini = Join-Path $tracker 'Settings.ini'
 $first = $made[0]

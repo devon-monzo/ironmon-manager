@@ -1,5 +1,7 @@
 # Shared by the kit's Setup.ps1 and Manager.ps1 (dot-sourced, so everything here lands in their scope).
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+$ProgressPreference = 'SilentlyContinue'    # Invoke-WebRequest is very slow with its progress bar on
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $root    = Split-Path $PSScriptRoot
 $tracker = Join-Path $root 'IronmonTracker'
@@ -98,7 +100,27 @@ function Pick($title, $items, [scriptblock]$text = { $_ }) {
 }
 
 # --- ROMs ---------------------------------------------------------------------------------------
-function IsReady($g) { $o = Join-Path $roms $g.rom; (Test-Path -LiteralPath $o) -and $g.romSha1 -contains (Sha1 $o) }
+# A game can have a second patched ROM for some run types ("plain" in the catalog). DrMaple's newest Emerald patch raises
+# levels 6%, which Kaizo and up require but Standard and Ultimate must not have.
+function SpecFor($g, $type) { if ($g.plain -and $g.plain.for -contains $type) { $g.plain } else { $g } }
+function IsReady($spec) { $o = Join-Path $roms $spec.rom; (Test-Path -LiteralPath $o) -and $spec.romSha1 -contains (Sha1 $o) }
+function Download($url, $sha256) {
+    $file = Join-Path ([IO.Path]::GetTempPath()) ('ironmonkit-' + [guid]::NewGuid().ToString('N') + [IO.Path]::GetExtension($url))
+    Say "      downloading $url"
+    Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing
+    if ($sha256 -and (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $sha256) {
+        Remove-Item -LiteralPath $file; throw 'the download is damaged or not the expected file (checksum mismatch)'
+    }
+    $file
+}
+# Patches aren't ours to pass on, so they come from their author's own releases. Kept in Patches\ after the first time.
+function GetPatch($p) {
+    $f = Join-Path $patches $p.file
+    if ((Test-Path -LiteralPath $f) -and (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -eq $p.sha256) { return $f }
+    New-Item -ItemType Directory -Force $patches | Out-Null
+    Move-Item -LiteralPath (Download $p.url $p.sha256) $f -Force
+    $f
+}
 
 # Copies picked files into ROMs\Clean; zips are unpacked
 function AddRom($path) {
@@ -134,34 +156,48 @@ function WhyNot($file, $g) {
 }
 
 # Finds the clean ROM (by checksum, so the file name doesn't matter) and puts it in ROMs\, patched if the game has a patch
-function PatchRom($g) {
-    if (IsReady $g) { return $true }
+function PatchRom($g, $specs) {
+    $todo = @($specs | Where-Object { -not (IsReady $_) })
+    if (-not $todo) { return $true }
     foreach ($z in Get-ChildItem -LiteralPath $clean -Filter *.zip -File) { try { AddRom $z.FullName } catch { Say "      $($z.Name): can't open this zip" Yellow } }
-    $known = $catalog.games.rom
+    $known = @($catalog.games | ForEach-Object { $_.rom; if ($_.plain) { $_.plain.rom } })
     $files = @(Get-ChildItem -LiteralPath $clean, $roms -Filter *.gba -File | Where-Object { $_.DirectoryName -eq $clean -or $known -notcontains $_.Name })
     $src = $files | Where-Object { $g.cleanSha1 -contains (Sha1 $_.FullName) } | Select-Object -First 1
     if (-not $src) {
         foreach ($f in $files) { $why = WhyNot $f.FullName $g; if ($why) { Say "      $($f.Name): $why" Yellow } }
         return $false
     }
-    $out = Join-Path $roms $g.rom; $tmp = "$out.tmp"
-    try {
-        $log = if ($g.patch) { Invoke-Java -cp $tools PatchTool apply (Join-Path $patches $g.patch) $src.FullName $tmp }
-               else { Copy-Item -LiteralPath $src.FullName $tmp }
-        if (-not (Test-Path -LiteralPath $tmp) -or $g.romSha1 -notcontains (Sha1 $tmp)) { throw "$($src.Name) + $($g.patch) didn't give the expected ROM.`n$log" }
-        Move-Item -LiteralPath $tmp $out -Force
-    } finally { Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue }
-    Say "      $(if ($g.patch) { 'patched' } else { 'copied' }) $($src.Name) -> $($g.rom)"
+    foreach ($spec in $todo) {
+        $patch = $null
+        if ($spec.patch) {
+            try { $patch = GetPatch $spec.patch }
+            catch {
+                Say "      Couldn't download the patch: $($_.Exception.Message)" Yellow
+                Say "      Try again, or download it yourself and save it as:`
+      $(Join-Path $patches $spec.patch.file)`
+      from $($spec.patch.url)" Yellow
+                return $false
+            }
+        }
+        $out = Join-Path $roms $spec.rom; $tmp = "$out.tmp"
+        try {
+            $log = if ($patch) { Invoke-Java -cp $tools PatchTool apply $patch $src.FullName $tmp } else { Copy-Item -LiteralPath $src.FullName $tmp }
+            if (-not (Test-Path -LiteralPath $tmp) -or $spec.romSha1 -notcontains (Sha1 $tmp)) { throw "$($src.Name) + $($spec.patch.file) didn't give the expected ROM.`
+$log" }
+            Move-Item -LiteralPath $tmp $out -Force
+        } finally { Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue }
+        Say "      $(if ($patch) { 'patched' } else { 'copied' }) $($src.Name) -> $($spec.rom)"
+    }
     $true
 }
-function RomStep($g) {
+function RomStep($g, $specs) {
     New-Item -ItemType Directory -Force $clean | Out-Null
     Step "$($g.name) ROM" @(
         "Needed: a clean (unpatched) $($g.needs)"
         "Press P to pick the file, or put it in this folder yourself (.gba or .zip, any name):"
         "      $clean"
         'It gets checked, and your file is not changed. (See "Getting your ROMs" in README.txt.)'
-    ) { PatchRom $g } $clean -canSkip -pick { PickRom $g }
+    ) { PatchRom $g $specs } $clean -canSkip -pick { PickRom $g }
 }
 
 # --- Tracker profiles ---------------------------------------------------------------------------
@@ -173,8 +209,10 @@ function WriteProfiles($list) {
     $text = if ($json.Count) { $json | ConvertTo-Json -Depth 5 -Compress } else { '{}' }
     [IO.File]::WriteAllText($profFile, $text)
 }
+# The ROM a profile of your own starts from: the one it already uses, if that is one of ours
+function OwnSpec($g, $p) { if ($g.plain -and $p -and $p.Paths.Rom -and (Split-Path $p.Paths.Rom -Leaf) -eq $g.plain.rom) { $g.plain } else { $g } }
 # A profile for this name; keeps the id and attempts of an existing one
-function NewProfile($name, $g, $over, $old) {
+function NewProfile($name, $g, $over, $rom, $old) {
     [pscustomobject][ordered]@{
         Name = $name; GameVersion = $g.version; AttemptsCount = $(if ($old) { [int]$old.AttemptsCount } else { 0 })
         GameOverCondition = $over; LastUsedDate = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
@@ -183,7 +221,7 @@ function NewProfile($name, $g, $over, $old) {
             GachaMon   = Join-Path $tracker "gachamon\$name RecentGachaMons.gccg"
             Settings   = Join-Path $rs "$name.rnqs"
             Tdat       = Join-Path $tracker "tracker_notes\$name.tdat"
-            Rom        = Join-Path $roms $g.rom
+            Rom        = Join-Path $roms $rom
             CurrentRom = Join-Path $tracker "$name AutoRandomized.gba"
             Jar        = $jar
         }
