@@ -23,19 +23,20 @@ foreach ($k in $clear.Keys) { $v = $clear[$k]; $ini = [regex]::Replace($ini, "(?
 [IO.File]::WriteAllText("$kit\IronmonTracker\Settings.ini", $ini)
 # Randomizer (its config.ini only holds your own folder paths)
 RC "$P\PokeRandoZX-v4_6_1" "$kit\PokeRandoZX-v4_6_1" -xf @('config.ini','error_*.txt')
+# Only the official rulesets: your own rules and icons stay out of the kit.
 # Everything in the catalog must have its settings, icon and patch, or a friend's Setup would break on it
 $catalog = Get-Content "$P\Launcher\catalog.json" -Raw | ConvertFrom-Json
 New-Item -ItemType Directory -Force "$kit\Randomizer Settings","$kit\Launcher\Icons","$kit\Launcher\Tools","$kit\Patches","$kit\ROMs\Clean" | Out-Null
 foreach ($g in $catalog.games) {
-    Copy-Item -LiteralPath "$P\Patches\$($g.patch)" "$kit\Patches\"
+    if ($g.patch) { Copy-Item -LiteralPath "$P\Patches\$($g.patch)" "$kit\Patches\" }
     foreach ($t in $catalog.runTypes) {
         $n = "$($g.name) $($t.name)"
         Copy-Item -LiteralPath "$P\Randomizer Settings\$n.rnqs" "$kit\Randomizer Settings\"
         Copy-Item -LiteralPath "$P\Launcher\Icons\$n.ico" "$kit\Launcher\Icons\"
     }
 }
-Copy-Item "$P\Launcher\Icons\Make-Icon.ps1" "$kit\Launcher\Icons\"
-Copy-Item "$P\Launcher\Start-Ironmon.ps1","$P\Launcher\Start Ironmon.bat","$P\Launcher\catalog.json" "$kit\Launcher\"
+Copy-Item "$P\Launcher\Icons\Make-Icon.ps1","$P\Launcher\Icons\Ironmon Manager.ico" "$kit\Launcher\Icons\"
+Copy-Item "$P\Launcher\Start-Ironmon.ps1","$P\Launcher\Start Ironmon.bat","$P\Launcher\catalog.json","$P\Launcher\Common.ps1","$P\Launcher\Manager.ps1","$P\Launcher\Ironmon Manager.bat" "$kit\Launcher\"
 Copy-Item "$P\Launcher\Tools\*.class","$P\Launcher\Tools\*.java" "$kit\Launcher\Tools\"
 Copy-Item "$PSScriptRoot\Kit\Setup.ps1","$PSScriptRoot\Kit\Setup.bat","$PSScriptRoot\Kit\README.txt" "$kit\"
 # Safety net: no ROMs or saves may end up in the zip

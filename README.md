@@ -1,6 +1,6 @@
 # Ironmon Kit
 
-One-click setup for randomized FireRed and Emerald runs (Nuzlocke, Kaizo, Ironmon) on Windows with BizHawk and the Ironmon Tracker.
+One-click setup for randomized Ironmon runs of the five GBA Pokemon games, on Windows with BizHawk and the Ironmon Tracker.
 Players' instructions are in [Launcher/Kit/README.txt](Launcher/Kit/README.txt); the folder layout is in [README.txt](README.txt).
 
 ## Build
@@ -24,5 +24,9 @@ ROMs are never committed or packed: `.gitignore` is an allowlist, and the build 
 
 - `Launcher/catalog.json`: games, run types, patches and ROM checksums
 - `Launcher/Kit/Setup.ps1`: what a player runs
+- `Launcher/Manager.ps1`: the Ironmon Manager (create, edit, play, back up)
+- `Launcher/Common.ps1`: shared by Setup and the Manager
 - `Launcher/Start-Ironmon.ps1`: what the shortcuts run
 - `Patches/`, `Randomizer Settings/`, `Launcher/Icons/`: the files the catalog names
+
+Only the official Ironmon rulesets are tracked. Personal rules and icons are ignored by git and left out of the kit.
