@@ -1,11 +1,11 @@
-# Builds dist\Ironmon Kit.zip (a build artefact, not in git): everything a friend needs except the games themselves
+# Builds dist\Ironmon-Kit.zip (a build artefact, not in git): everything a friend needs except the games themselves
 # (Setup downloads BizHawk and Java).
 # Right-click -> Run with PowerShell (or: powershell -ExecutionPolicy Bypass -File Build-Kit.ps1). Re-run any time things change.
 $ErrorActionPreference = 'Stop'
 $P     = Split-Path $PSScriptRoot
 $stage = Join-Path $env:TEMP 'IronmonKitBuild'
 $kit   = Join-Path $stage 'Ironmon Kit'
-$zip   = Join-Path $P 'dist\Ironmon Kit.zip'
+$zip   = Join-Path $P 'dist\Ironmon-Kit.zip'
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $kit | Out-Null
 function RC($from, $to, [string[]]$xf = @(), [string[]]$xd = @()) {

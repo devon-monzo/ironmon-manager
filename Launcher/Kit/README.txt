@@ -1,7 +1,7 @@
 IRONMON KIT
 ===========
 
-1. Right-click "Ironmon Kit.zip" -> Extract All... and extract it somewhere permanent
+1. Right-click "Ironmon-Kit.zip" -> Extract All... and extract it somewhere permanent
    (for example Documents\Ironmon Kit). Don't run it from inside the zip.
 
 2. Open the extracted folder and double-click Setup.bat.

@@ -1,11 +1,20 @@
 # Ironmon Kit
 
 One-click setup for randomized Ironmon runs of the five GBA Pokemon games, on Windows with BizHawk and the Ironmon Tracker.
+
+## [Download Ironmon-Kit.zip](../../releases/latest/download/Ironmon-Kit.zip)
+
+1. Extract the zip somewhere permanent, then double-click `Setup.bat`.
+2. Pick your games and rulesets. Setup downloads the emulator and Java, and asks for your own clean ROMs (not included).
+3. Play from the shortcuts on your desktop.
+
+Use the link above, not GitHub's green **Code** button: that one only has the source and won't run.
+
 Players' instructions are in [Launcher/Kit/README.txt](Launcher/Kit/README.txt); the folder layout is in [README.txt](README.txt).
 
 ## Build
 
-The kit zip is a build artefact: `dist/Ironmon Kit.zip`, not in git. From WSL, in this folder:
+The kit zip is a build artefact: `dist/Ironmon-Kit.zip`, not in git. From WSL, in this folder:
 
 ```sh
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File Launcher/Build-Kit.ps1
@@ -19,6 +28,12 @@ Two third-party programs are not in git but must be in this folder to build:
 | `PokeRandoZX-v4_6_1/` | [Universal Pokemon Randomizer ZX](https://github.com/Ajarmar/universal-pokemon-randomizer-zx) 4.6.1 |
 
 ROMs are never committed or packed: `.gitignore` is an allowlist, and the build stops if it finds one.
+
+To publish a new version, build, commit and push, then:
+
+```sh
+gh release create v1.1 "dist/Ironmon-Kit.zip" --generate-notes
+```
 
 ## Where things are
 

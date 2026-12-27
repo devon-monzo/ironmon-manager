@@ -33,8 +33,8 @@ Folders
   decomps\                pokefirered decomp project
   Archive\                old ROMs, old settings, zips, leftovers from deleted profiles, backups
 
-Sharing with a friend (dist\Ironmon Kit.zip)
-  Run Launcher\Build-Kit.ps1 (or K in the Manager) to rebuild dist\Ironmon Kit.zip after any change.
+Sharing with a friend (dist\Ironmon-Kit.zip)
+  Run Launcher\Build-Kit.ps1 (or K in the Manager) to rebuild dist\Ironmon-Kit.zip after any change.
   The zip has the tracker, randomizer, settings, launcher, icons and patches, but no ROMs, saves or BizHawk.
   Your own rules (anything not named "<game> Ironmon ...") stay out of the zip and out of git. Send a friend the .rnqs
   file instead; the Manager can create a profile from it.
