@@ -20,7 +20,7 @@ foreach ($g in $catalog.games) {
     }
 }
 Copy-Item "$P\Launcher\Icons\Make-Icon.ps1","$P\Launcher\Icons\Ironmon Manager.ico" "$kit\Launcher\Icons\"
-Copy-Item "$P\Launcher\Start-Ironmon.ps1","$P\Launcher\Start Ironmon.bat","$P\Launcher\catalog.json","$P\Launcher\Tracker Settings.ini","$P\Launcher\Common.ps1","$P\Launcher\Manager.ps1","$P\Launcher\Ironmon Manager.bat" "$kit\Launcher\"
+Copy-Item "$P\Launcher\Start-Ironmon.ps1","$P\Launcher\Start Ironmon.bat","$P\Launcher\catalog.json","$P\Launcher\version.txt","$P\Launcher\Tracker Settings.ini","$P\Launcher\Common.ps1","$P\Launcher\Manager.ps1","$P\Launcher\Ironmon Manager.bat" "$kit\Launcher\"
 Copy-Item "$P\Launcher\Tools\*.class","$P\Launcher\Tools\*.java" "$kit\Launcher\Tools\"
 Copy-Item "$PSScriptRoot\Kit\Setup.ps1","$PSScriptRoot\Kit\Setup.bat","$PSScriptRoot\Kit\README.txt" "$kit\"
 Copy-Item "$P\Launcher\Licenses" "$kit\Launcher\" -Recurse

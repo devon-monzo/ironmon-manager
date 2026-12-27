@@ -27,7 +27,10 @@ IRONMON KIT
 4. Double-click a shortcut to play. Close BizHawk before switching to another one.
    When you lose, press the tracker's New Run combo (A + B + Start) for the next seed.
 
-Run Setup.bat again any time: to add or remove shortcuts, to update the tracker, after moving this folder, or if one stops working.
+Already have a kit and downloaded a newer zip? Extract it anywhere and run its Setup.bat: it finds the kit you have and
+updates it, keeping your profiles, attempts, saves and ROMs. Then you can delete the newly extracted folder.
+
+Run Setup.bat again any time, it only changes what needs changing: to add or remove shortcuts, to update the tracker, after moving this folder, or if one stops working.
 Unticking one only removes its shortcut; its attempts and saves stay. If Setup fails, Setup.log says why.
 Start the game from the shortcuts, not EmuHawk.exe, or New Run may not find Java.
 

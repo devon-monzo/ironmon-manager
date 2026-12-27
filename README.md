@@ -24,10 +24,10 @@ It builds from a fresh clone: Setup downloads the tracker, randomizer, BizHawk, 
 
 ROMs are never committed or packed: `.gitignore` is an allowlist, and the build stops if it finds one. Patches are downloaded from their author, never packed.
 
-To publish a new version, build, commit and push, then:
+To publish a new version, raise the number in `Launcher/version.txt` (Setup uses it to not replace a newer kit), build, commit and push, then:
 
 ```sh
-gh release create v1.3 "dist/Ironmon-Kit.zip" --generate-notes
+gh release create v1.4 "dist/Ironmon-Kit.zip" --generate-notes
 ```
 
 ## Where things are

@@ -135,7 +135,7 @@ function CreateProfile {
         if (-not (Test-Path -LiteralPath (Join-Path $icons "$name.ico"))) { MakeIcon $name $g }
         NeedClosed    # it may have been opened while the questions were answered
         WriteProfiles (@(ReadProfiles) + $p)
-        MakeShortcut $name
+        MakeShortcut $name | Out-Null
         Remember $name $true
         Say "`n  OK  $name is ready, with a shortcut on your desktop." Green
     } finally { Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue }

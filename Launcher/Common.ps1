@@ -239,17 +239,43 @@ function FirstRom($p) {
     $true
 }
 $sh = New-Object -ComObject WScript.Shell
-function MakeShortcut($name) {
-    $s = $sh.CreateShortcut((Join-Path $Desktop "$name.lnk"))
-    $s.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-    $s.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$launcher`" -Profile `"$name`""
-    $s.WorkingDirectory = $root; $s.WindowStyle = 7
-    $ico = Join-Path $icons "$name.ico"
-    if (Test-Path -LiteralPath $ico) { $s.IconLocation = "$ico,0" }
-    $s.Description = "BizHawk + Ironmon Tracker ($name)"; $s.Save()
+# The kit folder a shortcut belongs to, or nothing if it isn't one of a kit's shortcuts
+function ShortcutKit($lnk) {
+    $s = $sh.CreateShortcut($lnk)
+    if ("$($s.TargetPath)|$($s.Arguments)" -match '([A-Za-z]:\\[^"|]*|\\\\[^"|]*)\\Launcher\\(Start-Ironmon\.ps1|Ironmon Manager\.bat)') { $matches[1] }
 }
+# Where this kit's shortcut goes. A name used by another kit (that still exists) or by something else is left alone:
+# ours then gets this folder's name behind it.
+function ShortcutPath($name) {
+    $leaf = Split-Path $root -Leaf
+    $names = @($name, "$name ($leaf)") + @(2..20 | ForEach-Object { "$name ($leaf $_)" }) | ForEach-Object { Join-Path $Desktop "$_.lnk" }
+    foreach ($l in $names) { if ((Test-Path -LiteralPath $l) -and (ShortcutKit $l) -eq $root) { return $l } }
+    foreach ($l in $names) {
+        if (-not (Test-Path -LiteralPath $l)) { return $l }
+        $k = ShortcutKit $l
+        if ($k -and -not (Test-Path -LiteralPath (Join-Path $k 'Launcher\Start-Ironmon.ps1'))) { return $l }    # its kit was moved or deleted
+    }
+    throw "There are too many shortcuts named $name on the desktop"
+}
+# Writes the shortcut only if something about it is different. Returns what happened, for the Setup window.
+function SaveShortcut($name, $target, $arguments, $icon, $about, $style) {
+    $lnk = ShortcutPath $name
+    $is = Test-Path -LiteralPath $lnk
+    $s = $sh.CreateShortcut($lnk)
+    $label = [IO.Path]::GetFileNameWithoutExtension($lnk)
+    $iconAt = if (Test-Path -LiteralPath $icon) { "$icon,0" } else { $s.IconLocation }
+    if ($is -and $s.TargetPath -eq $target -and $s.Arguments -eq $arguments -and $s.IconLocation -eq $iconAt -and $s.WorkingDirectory -eq $root) { return "$label (no change)" }
+    $s.TargetPath = $target; $s.Arguments = $arguments; $s.WorkingDirectory = $root; $s.WindowStyle = $style; $s.Description = $about
+    if ($iconAt) { $s.IconLocation = $iconAt }
+    $s.Save()
+    "$label ($(if ($is) { 'updated' } else { 'new' }))"
+}
+function MakeShortcut($name) {
+    SaveShortcut $name "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$launcher`" -Profile `"$name`"" (Join-Path $icons "$name.ico") "BizHawk + Ironmon Tracker ($name)" 7
+}
+function MakeManagerShortcut { SaveShortcut 'Ironmon Manager' (Join-Path $root 'Launcher\Ironmon Manager.bat') '' (Join-Path $icons 'Ironmon Manager.ico') 'Play, create and edit Ironmon profiles' 1 }
 # Only ever removes a shortcut that belongs to this kit
 function RemoveShortcut($name) {
-    $lnk = Join-Path $Desktop "$name.lnk"
-    if ((Test-Path -LiteralPath $lnk) -and $sh.CreateShortcut($lnk).Arguments.Contains("`"$launcher`"")) { Remove-Item -LiteralPath $lnk; $true } else { $false }
+    $lnk = ShortcutPath $name
+    if ((Test-Path -LiteralPath $lnk) -and (ShortcutKit $lnk) -eq $root) { Remove-Item -LiteralPath $lnk; $true } else { $false }
 }

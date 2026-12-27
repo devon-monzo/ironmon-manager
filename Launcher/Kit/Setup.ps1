@@ -3,6 +3,7 @@
 # Games, run types and patches are listed in Launcher\catalog.json.
 param(
     [string[]]$Select,      # shortcut names, e.g. -Select 'FireRed Kaizo 30','Emerald Nuzlocke'  (skips the menus)
+    [switch]$Separate,      # don't look for a kit that is already set up; make this folder one of its own
     [switch]$Yes,           # never ask: install what's missing, stop with an error if something can't be done
     [string]$Desktop = [Environment]::GetFolderPath('Desktop')
 )
@@ -54,6 +55,63 @@ trap { Fail "Something went wrong: $($_.Exception.Message)`n$($_.InvocationInfo.
 Get-ChildItem -LiteralPath $root -Recurse -File | Unblock-File -ErrorAction SilentlyContinue   # files from a downloaded zip
 Say "Ironmon Kit setup`nThis folder: $root" Cyan
 if ($root -match '[^\x20-\x7E]') { Say "Warning: this folder's path has accented or non-English characters, which the tracker can't always handle.`nIf New Run fails, move the kit somewhere like C:\Ironmon Kit and run Setup again." Yellow }
+
+# --- Already have a kit? ------------------------------------------------------------------------
+# A newly extracted zip updates the kit that is already there, so profiles, attempts and saves carry on.
+function KitVersion($dir) { $f = Join-Path $dir 'Launcher\version.txt'; if (Test-Path -LiteralPath $f) { [version]([IO.File]::ReadAllText($f).Trim()) } else { [version]'0.0' } }
+function IsSetUp($dir) { (Test-Path -LiteralPath (Join-Path $dir 'Launcher\Start-Ironmon.ps1')) -and (Test-Path -LiteralPath (Join-Path $dir 'IronmonTracker\ironmon_tracker\NewRunProfiles.json')) }
+function OtherKits {
+    $try = @(Get-ChildItem -LiteralPath $Desktop -Filter *.lnk -File -ErrorAction SilentlyContinue | ForEach-Object { ShortcutKit $_.FullName })
+    $dirs = @((Split-Path $root), (Split-Path (Split-Path $root)), $Desktop, [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('MyDocuments'), (Join-Path $env:USERPROFILE 'Downloads'), $env:USERPROFILE)
+    foreach ($d in [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }) { $dirs += $d.Name, (Join-Path $d.Name 'Games') }
+    foreach ($dir in $dirs | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique) {
+        # "Extract All" often puts the kit one folder deeper: Ironmon-Kit (1)\Ironmon Kit
+        $try += @(Get-ChildItem -LiteralPath $dir -Directory -Filter '*Ironmon*' -ErrorAction SilentlyContinue | ForEach-Object {
+            $_.FullName; Get-ChildItem -LiteralPath $_.FullName -Directory -Filter '*Ironmon*' -ErrorAction SilentlyContinue | ForEach-Object FullName })
+    }
+    # Not the project folder the kit is built from: its files are the originals
+    $try | Where-Object { $_ -and $_ -ne $root -and (IsSetUp $_) -and -not (Test-Path -LiteralPath (Join-Path $_ 'Launcher\Build-Kit.ps1')) } | Sort-Object -Unique
+}
+# Copies only the kit's own files that are new or different. Nothing else in the other folder is touched.
+function UpdateKit($to) {
+    $mine = @('Setup.ps1', 'Setup.bat', 'README.txt' | ForEach-Object { Get-Item -LiteralPath (Join-Path $root $_) }) +
+            @(Get-ChildItem -LiteralPath (Join-Path $root 'Launcher') -Recurse -File | Where-Object Name -ne 'kit.json') +
+            @(Get-ChildItem -LiteralPath $rs -Filter '* Ironmon *.rnqs' -File)
+    if (Test-Path -LiteralPath $clean) { $mine += @(Get-ChildItem -LiteralPath $clean -File) }    # ROMs you already put in the new folder
+    $n = 0
+    foreach ($f in $mine) {
+        $dest = Join-Path $to $f.FullName.Substring($root.Length + 1)
+        if ((Test-Path -LiteralPath $dest) -and (Sha1 $dest) -eq (Sha1 $f.FullName)) { continue }
+        New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
+        Copy-Item -LiteralPath $f.FullName $dest -Force; $n++
+    }
+    $n
+}
+if (-not $Separate -and -not (IsSetUp $root)) {
+    $kits = @(OtherKits)
+    $use = $null
+    if ($Yes -and $kits.Count -gt 1) { Fail "There is more than one kit already:`n  $($kits -join "`n  ")`nRun Setup.bat in the one you want to update, or use -Separate." }
+    if ($kits -and $Yes) { $use = $kits[0] }
+    while ($kits -and -not $use) {
+        Say "`n=== You already have an Ironmon Kit ===" Cyan
+        for ($i = 0; $i -lt $kits.Count; $i++) { $v = KitVersion $kits[$i]; Say ('   {0,2}. {1}   ({2})' -f ($i + 1), $kits[$i], $(if ($v -gt [version]'0.0') { "version $v" } else { 'before version 1.3' })) White }
+        Say "  Updating keeps its profiles, attempts, saves and ROMs, and only changes what is out of date." White
+        $k = (Read-Host "`nPress Enter to update number 1, type another number, or N to set up this folder as a separate kit").Trim()
+        if ($k -match '^[nN]') { break }
+        if ($k -eq '') { $k = '1' }
+        $x = 0
+        if ([int]::TryParse($k, [ref]$x) -and $x -ge 1 -and $x -le $kits.Count) { $use = $kits[$x - 1] } else { Say "  Didn't understand '$k'." Yellow }
+    }
+    if ($use) {
+        if ((KitVersion $use) -gt (KitVersion $root)) { Say "`n  The kit in $use is newer than this one, so its files stay as they are." Yellow }
+        else { $n = UpdateKit $use; Say "`n  OK  $use`n      $(if ($n) { "$n file(s) updated" } else { 'its files were already up to date' })" Green }
+        Say "  Continuing there. You can delete this folder afterwards: $root" White
+        $more = @('-Desktop', $Desktop); if ($Yes) { $more += '-Yes' }; if ($Select) { $more += '-Select', ($Select -join ',') }
+        try { Stop-Transcript | Out-Null } catch {}
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $use 'Setup.ps1') @more
+        exit $LASTEXITCODE
+    }
+}
 
 # --- What do you want to play? ------------------------------------------------------------------
 $cfg = if (Test-Path -LiteralPath $kitCfg) { Get-Content -LiteralPath $kitCfg -Raw | ConvertFrom-Json }
@@ -247,30 +305,43 @@ foreach ($g in $catalog.games | Where-Object { $chosen.Group -contains $_.name }
 if ($ready.Count -eq 0) { Fail 'No ROMs are set up, so there is nothing to play yet. Run Setup again once you have one.' }
 
 # --- Profiles, first ROMs, shortcuts -------------------------------------------------------------
-Say "`nCreating tracker profiles..." Cyan
+Say "`nChecking tracker profiles..." Cyan
 $play = @($chosen | Where-Object { $ready.ContainsKey($_.Group) })
-$made = @(foreach ($p in $play) { NewProfile $p.Name $p.Game $p.Over $p.Spec.rom ($existing | Where-Object Name -eq $p.Name | Select-Object -First 1) })
-WriteProfiles (@($existing) + $made)    # same id = replaced; everything else already there stays
+$changed = 0
+$made = @(foreach ($p in $play) {
+    $old = $existing | Where-Object Name -eq $p.Name | Select-Object -First 1
+    $new = NewProfile $p.Name $p.Game $(if ($old.GameOverCondition) { $old.GameOverCondition } else { $p.Over }) $p.Spec.rom $old
+    # Already right (same folder, rules, ROM and randomizer): keep it exactly as the tracker left it
+    if ($old -and $old.Paths.Settings -eq $new.Paths.Settings -and $old.Paths.Rom -eq $new.Paths.Rom -and $old.Paths.Jar -eq $new.Paths.Jar -and
+        $old.Paths.CurrentRom -eq $new.Paths.CurrentRom) { $old; Say "  OK  $($p.Name) (no change)" Green }
+    else { $changed++; $new; Say "  OK  $($p.Name) ($(if ($old) { 'updated' } else { 'new' }))" Green }
+})
+if ($changed) { WriteProfiles (@($existing) + $made) }    # same id = replaced; everything else already there stays
+# The tracker needs an active profile. Leave the current one if it still works.
 $ini = Join-Path $tracker 'Settings.ini'
-$first = $made[0]
 $text = [IO.File]::ReadAllText($ini)
-$values = [ordered]@{ Active_Profile = $first.GUID; Settings_File = $first.Paths.Settings; Source_ROM = $first.Paths.Rom
-                      Randomizer_JAR = $jar; ROMs_Folder = ''; Generate_ROM_each_time = 'true'; Use_premade_ROMs = 'false'; Game_Over_condition = $first.GameOverCondition }
-foreach ($k in $values.Keys) { $v = [string]$values[$k]; $text = [regex]::Replace($text, "(?m)^$k=[^\r\n]*", { param($m) "$k=$v" }) }
-[IO.File]::WriteAllText($ini, $text)
+function IniValue($key) { [regex]::Match($text, "(?m)^$key=([^\r\n]*)").Groups[1].Value }
+$active = @(ReadProfiles) | Where-Object GUID -eq (IniValue 'Active_Profile') | Select-Object -First 1
+if (-not $active -or $active.Mode -eq 'Generate' -and ((IniValue 'Settings_File') -ne $active.Paths.Settings -or (IniValue 'Source_ROM') -ne $active.Paths.Rom -or
+    (IniValue 'Randomizer_JAR') -ne $active.Paths.Jar -or -not (Test-Path -LiteralPath $active.Paths.Settings))) {
+    $first = if ($active -and (Test-Path -LiteralPath $active.Paths.Settings)) { $active } else { $made[0] }
+    $values = [ordered]@{ Active_Profile = $first.GUID; Settings_File = $first.Paths.Settings; Source_ROM = $first.Paths.Rom
+                          Randomizer_JAR = $jar; ROMs_Folder = ''; Generate_ROM_each_time = 'true'; Use_premade_ROMs = 'false'; Game_Over_condition = $first.GameOverCondition }
+    foreach ($k in $values.Keys) { $v = [string]$values[$k]; $text = [regex]::Replace($text, "(?m)^$k=[^\r\n]*", { param($m) "$k=$v" }) }
+    [IO.File]::WriteAllText($ini, $text)
+}
 
-Say 'Making the first randomized game for each (10-20 seconds each)...' Cyan
+Say 'Making the first randomized game where there is none yet (10-20 seconds each)...' Cyan
 foreach ($p in $made) { $new = FirstRom $p; Say "  OK  $($p.Name)$(if (-not $new) { ' (already had one)' })" Green }
 
-Say 'Updating the shortcuts on your desktop...' Cyan
-foreach ($p in $play) { MakeShortcut $p.Name; Say "  OK  $($p.Name)" Green }
+Say 'Checking the shortcuts on your desktop...' Cyan
+foreach ($p in $play) { Say "  OK  $(MakeShortcut $p.Name)" Green }
 # Unticked: only the shortcut goes. The profile, attempts and saves stay.
 foreach ($a in $all | Where-Object { $chosen.Name -notcontains $_.Name }) { if (RemoveShortcut $a.Name) { Say "  Removed $($a.Name)" Yellow } }
-$m = $sh.CreateShortcut((Join-Path $Desktop 'Ironmon Manager.lnk'))
-$m.TargetPath = Join-Path $root 'Launcher\Ironmon Manager.bat'; $m.WorkingDirectory = $root
-$m.IconLocation = (Join-Path $icons 'Ironmon Manager.ico') + ',0'; $m.Description = 'Play, create and edit Ironmon profiles'; $m.Save()
-Say '  OK  Ironmon Manager (create your own rules, back up saves, and more)' Green
-[ordered]@{ EmuHawk = $emu; Selected = @($chosen.Name) } | ConvertTo-Json | Set-Content -LiteralPath $kitCfg -Encoding UTF8
+Say "  OK  $(MakeManagerShortcut)" Green
+if (-not $cfg -or $cfg.EmuHawk -ne $emu -or (@($cfg.Selected) -join '|') -ne ($chosen.Name -join '|')) {
+    [ordered]@{ EmuHawk = $emu; Selected = @($chosen.Name) } | ConvertTo-Json | Set-Content -LiteralPath $kitCfg -Encoding UTF8
+}
 
 $skipped = @($chosen.Group | Select-Object -Unique | Where-Object { -not $ready.ContainsKey($_) })
 if ($skipped) { Say "`nSkipped: $($skipped -join ', '). Run Setup again when you have the ROM." Yellow }
