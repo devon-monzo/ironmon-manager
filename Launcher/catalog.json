@@ -1,0 +1,33 @@
+{
+  "games": [
+    {
+      "name": "FireRed", "version": "firered",
+      "needs": "Pokemon FireRed (USA) v1.1  (v1.0 will not work)",
+      "code": "BPRE", "revision": 1,
+      "cleanSha1": "dd5945db9b930750cb39d00c84da8571feebf417",
+      "patch": "FireRed - Faster FireRed v1.3.2.ips",
+      "patchedRom": "FireRed 4 Dev patched.gba",
+      "patchedSha1": "1096c9f2d53e7e2d3a84a8c17f900c665e69d683"
+    },
+    {
+      "name": "Emerald", "version": "emerald",
+      "needs": "Pokemon Emerald (USA, Europe)",
+      "code": "BPEE", "revision": 0,
+      "cleanSha1": "f3ae088181bf583e55daf962a92bb46f4f1d07b7",
+      "patch": "Emerald - Faster Emerald v1.3.2.ups",
+      "patchedRom": "Pokemon - Emerald (patched).gba",
+      "patchedSha1": "4fc4b1b0a3ce70d3b5dc08e2bf6fbe2da1dec6e4"
+    }
+  ],
+  "runTypes": [
+    { "name": "Nuzlocke",            "over": "EntirePartyFaints", "about": "random trainers and wild Pokemon, normal levels, whole party" },
+    { "name": "Kaizo 30",            "over": "LeadPokemonFaints", "about": "trainers +30%, wild +50%, one Pokemon" },
+    { "name": "Kaizo 50",            "over": "LeadPokemonFaints", "about": "trainers +50%, wild +50%, one Pokemon" },
+    { "name": "Ironmon Standard",    "over": "EntirePartyFaints", "about": "official ruleset, the place to start" },
+    { "name": "Ironmon Ultimate",    "over": "EntirePartyFaints", "about": "official ruleset, harder than Standard" },
+    { "name": "Ironmon Kaizo",       "over": "LeadPokemonFaints", "about": "official ruleset, harder than Ultimate" },
+    { "name": "Ironmon Survival",    "over": "LeadPokemonFaints", "about": "official ruleset, Kaizo with limited healing" },
+    { "name": "Ironmon Super Kaizo", "over": "LeadPokemonFaints", "about": "official ruleset, harder than Kaizo" }
+  ],
+  "defaults": ["FireRed Kaizo 30", "FireRed Kaizo 50", "Emerald Kaizo 50", "Emerald Nuzlocke"]
+}

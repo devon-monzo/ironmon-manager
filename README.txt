@@ -28,7 +28,7 @@ Folders
                           Start Ironmon.bat   double-click = last used profile; drag a ROM onto it = that ROM
                           Icons\              shortcut icons + Make-Icon.ps1 to make more
                           Tools\RnqsTool      makes .rnqs variants (see below)
-  Patches\                ROM patch files the friend kit uses (Faster Emerald; put the FireRed "4 Dev" patch here as FireRed*.ups/.bps/.ips)
+  Patches\                ROM patch files the friend kit uses (file names are in Launcher\catalog.json)
   decomps\                pokefirered decomp project
   Archive\                old ROMs, old settings, zips, leftovers from deleted profiles, backups
 
@@ -45,8 +45,10 @@ Adjusting things manually
       (sprite ids use the game's internal numbering, e.g. Charizard 6, Rayquaza 406)
 
 
-Sharing with a friend (Ironmon Kit.zip)
-  Run Launcher\Build-Kit.ps1 (right-click -> Run with PowerShell) to rebuild Ironmon Kit.zip after any change.
+Sharing with a friend (dist\Ironmon Kit.zip)
+  Run Launcher\Build-Kit.ps1 (right-click -> Run with PowerShell) to rebuild dist\Ironmon Kit.zip after any change.
   The zip has the tracker, randomizer, settings, launcher, icons and patches, but no ROMs, saves or BizHawk.
-  Your friend unzips it, installs BizHawk + Java, runs Setup.bat and picks their own ROMs; Setup patches them
-  and creates the four profiles and desktop shortcuts. Setup source: Launcher\Kit\.
+  Your friend unzips it and runs Setup.bat: they pick games and shortcuts, Setup downloads BizHawk and Java,
+  asks for their clean ROMs and patches them. Setup source: Launcher\Kit\.
+  Games, run types, patches and checksums are listed in Launcher\catalog.json. To add a run type: add it there, then
+  add "<game> <run type>.rnqs" to Randomizer Settings and "<game> <run type>.ico" to Launcher\Icons, for every game.
