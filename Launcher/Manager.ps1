@@ -204,30 +204,40 @@ function ShowStats {
     Say "`n=== $which ===" Cyan
     if (-not $played) { Say '  No runs with a Pokemon yet.' White; return }
     # How far a run got, in steps: 8 badges, then the Elite Four, then winning
-    $steps = @(1..8 | ForEach-Object { "Badge $_" }) + @(1..4 | ForEach-Object { "Elite Four $_" }) + 'Champion (won)'
     foreach ($r in $played) {
         $far = if ($r.Result -eq 'Won') { 13 } else { [int]$r.Badges + [int]$r.EliteFour }
         $r | Add-Member Far $far -Force
         $r | Add-Member Place $(if ($r.Stage) { $r.Stage } else { $r.Location }) -Force
+        # The randomizer gives trainers a new name every run, so names say nothing. BeatenBy is "Rival 1 (Bug Catcher Mark): Shelgon Lv.8"
+        # for the trainers that matter (rival, gym leaders...): keep who it was. For all others only the Pokemon and the place count.
+        $who, $mon = $r.BeatenBy -split ': ', 2
+        $known = if ($who -match '^(.+?) \(.*\)$') { $Matches[1] }
+        $r | Add-Member LostTo $(if ($known) { "$known's $mon" } elseif ($who -eq 'Wild') { "wild $mon" } else { $mon }) -Force
+        $r | Add-Member LostAt $(if ($r.Result -ne 'Lost') { '' } elseif ($known) { $known -replace '^Rival \d+$', 'Rival' } else { $r.Place }) -Force
     }
-    Say ('  Average         level {0:0.#}, {1:0.#} badges, {2:0.#} trainers beaten' -f ($played | Measure-Object Level -Average).Average, ($played | Measure-Object Badges -Average).Average, ($played | Measure-Object Trainers -Average).Average) White
     $min = ($played | ForEach-Object { [int]$_.Minutes } | Measure-Object -Sum).Sum
     Say ('  Time played     {0:0.#} hours, {1:0} minutes per run' -f ($min / 60), ($min / $played.Count)) White
-    $line = { param($r) "#$($r.Run)  $($r.Pokemon) Lv.$($r.Level), $($r.Badges) badge$(if ($r.Badges -ne '1') { 's' })$(if ([int]$r.EliteFour -and $r.Result -ne 'Won') { " + $($r.EliteFour) of the Elite Four" }), $($r.Result.ToLower())$(if ($r.BeatenBy) { " to $($r.BeatenBy)" })$(if ($r.Place) { " ($($r.Place))" })" }
+    # Ten milestones: the first rival (the first trainer in every game), 8 badges, Champion. Each run counts once, at the last one it reached.
+    # Badges go by how many, so the leader is the usual one for that number.
+    $leaders = if ($which -match 'FireRed|LeafGreen') { 'Brock', 'Misty', 'Lt. Surge', 'Erika', 'Koga', 'Sabrina', 'Blaine', 'Giovanni' }
+               elseif ($which -match 'Emerald|Ruby|Sapphire') { 'Roxanne', 'Brawly', 'Wattson', 'Flannery', 'Norman', 'Winona', 'Tate & Liza', $(if ($which -match 'Emerald') { 'Juan' } else { 'Wallace' }) }
+    $labels = @('Out before beating the rival', 'Beat the first rival') + @(1..8 | ForEach-Object { "Badge $_$(if ($leaders) { " ($($leaders[$_ - 1]))" })" }) + 'Champion'
+    $ended = @(0) * 11
+    foreach ($r in $played) {
+        $ended[$(if ($r.Far -eq 13) { 10 } elseif ($r.Far) { [math]::Min($r.Far, 8) + 1 } elseif ([int]$r.Trainers) { 1 } else { 0 })]++
+    }
+    Say "`n  How far your runs got (each run counted once, at its last milestone)" Cyan
+    Say ('    {0,-30} {1,5}  {2,-30}  {3}' -f '', 'ended', '', 'got this far')
+    $left = $played.Count
+    foreach ($m in 0..10) {
+        Say ('    {0,-30} {1,5}  {2,-30}  {3,4}  {4,3:0}%' -f $labels[$m], $ended[$m], ('#' * [math]::Ceiling(30 * $ended[$m] / $played.Count)), $left, (100 * $left / $played.Count)) White
+        $left -= $ended[$m]
+    }
+    $line = { param($r) "#$($r.Run)  $($r.Pokemon) Lv.$($r.Level), $($r.Badges) badge$(if ($r.Badges -ne '1') { 's' })$(if ([int]$r.EliteFour -and $r.Result -ne 'Won') { " + $($r.EliteFour) of the Elite Four" }), $($r.Result.ToLower())$(if ($r.LostTo) { " to $($r.LostTo)" })$(if ($r.Place) { " ($($r.Place))" })" }
     Say "`n  Best runs" Cyan
     $played | Sort-Object Far, { [int]$_.Trainers }, { [int]$_.Level } -Descending | Select-Object -First 3 | ForEach-Object {
         Say "    $(& $line $_)" White
         if ($_.HP) { Say "          $($_.Moves -replace '; ', ', ')  |  HP $($_.HP), Atk $($_.Atk), Def $($_.Def), SpA $($_.SpA), SpD $($_.SpD), Spe $($_.Spe)" }
-    }
-    Say "`n  Runs that beat" Cyan
-    foreach ($b in 1..13) {
-        $n = @($played | Where-Object { $_.Far -ge $b }).Count
-        if ($n) {
-            $ago = 0; while ($played[$played.Count - 1 - $ago].Far -lt $b) { $ago++ }
-            $last = if ($ago -eq 0) { 'last run' } elseif ($ago -eq 1) { '1 run ago' } else { "$ago runs ago" }
-            Say ('    {0,-14}  {1,4}  {2,3:0}%  {3,-30}  {4}' -f $steps[$b - 1], $n, (100 * $n / $played.Count), ('#' * [math]::Ceiling(30 * $n / $played.Count)), $last) White
-        }
-        elseif ($b -eq 1) { Say '    No gym yet' White }
     }
     # A dry streak: runs in a row without a badge
     $dry = @(); $longest = @(); $streaks = 0
@@ -245,31 +255,10 @@ function ShowStats {
         Say "    Longest   $(& $runsText $longest.Count) (#$($longest[0].Run)$(if ($longest.Count -gt 1) { " to #$($longest[-1].Run)" }))" White
         Say ('    Average   {0:0.#} runs' -f ($noBadge / $streaks)) White
     }
-    $top = { param($title, $values)
-        $g = @($values | Where-Object { $_ } | Group-Object | Sort-Object @{ e = 'Count'; Descending = $true }, Name | Select-Object -First 5)
-        if ($g) { Say "`n  $title" Cyan; $g | ForEach-Object { Say ('    {0,4}x  {1}' -f $_.Count, $_.Name) White } } }
-    & $top 'Most used Pokemon' $played.Pokemon
-    & $top 'Beaten most by' @($played.BeatenBy | Where-Object { $_ } | ForEach-Object { $_ -replace ': .*$' })
-
-    # Which places are dungeons comes from the tracker, for every game; all floors count as one
-    $dungeons = @{}
-    foreach ($r in $played) {
-        foreach ($d in $r.Dungeons -split '; ' | Where-Object { $_ }) {
-            if (-not $dungeons[$d]) { $dungeons[$d] = [pscustomobject]@{ Name = $d; Entered = 0; Lost = 0 } }
-            $dungeons[$d].Entered++
-            if ($r.Result -eq 'Lost' -and $r.Location -eq $d) { $dungeons[$d].Lost++ }
-        }
-    }
-    Say "`n  Dungeons, deadliest first" Cyan
-    if (-not $dungeons.Count) { Say '    None entered yet' White }
-    else {
-        Say ('    {0,-30} {1,7}  {2,10}' -f '', 'entered', 'lost there')
-        foreach ($d in $dungeons.Values | Sort-Object { $_.Lost / $_.Entered }, Entered -Descending) {
-            Say ('    {0,-30} {1,7}  {2,4}  {3,3:0}%  {4}' -f $d.Name, $d.Entered, $d.Lost, (100 * $d.Lost / $d.Entered), ('#' * [math]::Ceiling(30 * $d.Lost / $d.Entered))) White
-        }
-        $lost = @($played | Where-Object Result -eq 'Lost').Count
-        $inside = ($dungeons.Values | Measure-Object Lost -Sum).Sum
-        if ($lost) { Say ('    {0:0}% of all your losses were in a dungeon' -f (100 * $inside / $lost)) White }
+    $lostAt = @($played.LostAt | Where-Object { $_ } | Group-Object | Sort-Object @{ e = 'Count'; Descending = $true }, Name | Select-Object -First 10)
+    if ($lostAt) {
+        Say "`n  Lost most to (or at)" Cyan
+        $lostAt | ForEach-Object { Say ('    {0,4}x  {1}' -f $_.Count, $_.Name) White }
     }
 
     # The top quarter against the rest. With only a few runs it would be chance.

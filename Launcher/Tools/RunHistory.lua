@@ -2,7 +2,7 @@
 -- The line is written when New Run has made the next game. Start-Ironmon.ps1 installs this; the Ironmon Manager shows the stats.
 local function RunHistory()
 	local self = {}
-	self.version = "1.0"
+	self.version = "1.1"
 	self.name = "Run History"
 	self.author = "Ironmon Kit"
 	self.description = "Saves the Pokemon, its stats and moves, the badges and the ending of every run, for the stats in the Ironmon Manager."
@@ -15,6 +15,7 @@ local function RunHistory()
 	local foe = nil         -- who the current or last battle was against
 	local stage = nil       -- "Elite Four 1" to "Elite Four 4" or "Champion" if that is who it was
 	local savedKey = nil
+	local lastProgress = nil -- the previous reading of the progress, to compare with the next one
 	local updates = 0
 
 	local function profileName()
@@ -41,6 +42,7 @@ local function RunHistory()
 		local file = io.open(currentRunFile(), "w")
 		if not file then return end
 		for _, c in ipairs(COLUMNS) do file:write(c, "=", tostring(run[c] or ""), "\n") end
+		file:write("SaveId=", tostring(run.SaveId or ""), "\n")
 		file:close()
 	end
 
@@ -79,12 +81,46 @@ local function RunHistory()
 		return list
 	end
 
-	local function eliteFourBeaten()
-		local n, list = 0, league()
+	-- They can only be fought with all 8 badges, and in order
+	local function eliteFourBeaten(badges)
+		if badges < 8 then return 0 end
+		local list = league()
 		for i = 1, 4 do
-			if list[i][1] and Program.hasDefeatedTrainer(list[i][1]) then n = n + 1 end
+			if not list[i][1] or not Program.hasDefeatedTrainer(list[i][1]) then return i - 1 end
 		end
-		return n
+		return 4
+	end
+
+	local function badgesWon()
+		local badges, bits = 0, Program.readBadgeBits() or 0
+		for i = 0, 7 do badges = badges + Utils.getbits(bits, i, 1) end
+		return badges
+	end
+
+	-- Badges and Elite Four only ever go up, so one bad reading would stay for the whole run. The game moves its save data
+	-- around in memory (at battles and doors), so only believe what reads the same twice in a row.
+	local function updateProgress()
+		local badges = badgesWon()
+		local eliteFour = eliteFourBeaten(badges)
+		local saveId = tostring(Memory.readdword(Utils.getSaveBlock2Addr() + 0xA)) -- the player's trainer id
+		local progress = table.concat({ saveId, badges, eliteFour }, "|")
+		local steady = progress == lastProgress
+		lastProgress = progress
+		if not steady then return end
+		-- Another trainer id is another game, such as a save state of an older run: don't mix their progress
+		if run.SaveId ~= saveId then run.SaveId, run.Badges, run.EliteFour, run.Dungeons = saveId, nil, nil, nil end
+		run.Badges = math.max(badges, tonumber(run.Badges) or 0)
+		-- The game forgets who was beaten when you leave the Elite Four, so keep the furthest
+		run.EliteFour = math.max(eliteFour, tonumber(run.EliteFour) or 0)
+	end
+
+	-- "Rival 1", "Roxanne" and so on, or nil for an ordinary trainer. The randomizer gives everyone a new name every run.
+	local function knownAs(trainerId)
+		for name, ids in pairs(TrainerData.getCommonTrainers() or {}) do
+			for _, id in ipairs(ids) do
+				if id == trainerId and name ~= "Tate Liza" then return name end -- also listed as "Tate & Liza"
+			end
+		end
 	end
 
 	local function stageOf(trainerId)
@@ -161,8 +197,11 @@ local function RunHistory()
 				stage = nil
 				if not Battle.isWildEncounter then
 					local trainer = TrackerAPI.getTrainerGameData() or {}
-					stage = stageOf(TrackerAPI.getOpponentTrainerId())
+					local trainerId = TrackerAPI.getOpponentTrainerId()
+					stage = stageOf(trainerId)
 					who = ((trainer.trainerClass or "") .. " " .. (trainer.trainerName or "")):match("^%s*(.-)%s*$")
+					local known = knownAs(trainerId)
+					if known then who = string.format("%s (%s)", known, who) end
 				end
 				foe = string.format("%s: %s Lv.%d", who, pokemonName(enemy.pokemonID), enemy.level or 0)
 			end
@@ -170,11 +209,7 @@ local function RunHistory()
 
 		run.Profile, run.Run = profileName(), Main.currentSeed
 		run.Pokemon, run.Level = pokemonName(lead.pokemonID), lead.level
-		local badges, bits = 0, Program.readBadgeBits() or 0
-		for i = 0, 7 do badges = badges + Utils.getbits(bits, i, 1) end
-		run.Badges = math.max(badges, tonumber(run.Badges) or 0)
-		-- The game forgets who was beaten when you leave the Elite Four, so keep the furthest
-		run.EliteFour = math.max(eliteFourBeaten(), tonumber(run.EliteFour) or 0)
+		updateProgress()
 		local stats, moves = lead.stats or {}, {}
 		run.HP, run.Atk, run.Def, run.SpA, run.SpD, run.Spe = stats.hp, stats.atk, stats.def, stats.spa, stats.spd, stats.spe
 		for _, m in ipairs(lead.moves or {}) do
@@ -202,7 +237,7 @@ local function RunHistory()
 		if updates % 10 == 0 or over then run.Trainers = trainersBeaten() end
 		updates = updates + 1
 
-		local key = table.concat({ run.Pokemon, run.Level, run.Badges, run.EliteFour, run.Trainers or 0, run.HP or 0, run.Atk or 0, run.SpA or 0, run.Spe or 0, run.Moves, run.Location, run.Team, run.Result or "" }, "|")
+		local key = table.concat({ run.Pokemon, run.Level, run.SaveId or "", run.Badges or 0, run.EliteFour or 0, run.Trainers or 0, run.HP or 0, run.Atk or 0, run.SpA or 0, run.Spe or 0, run.Moves, run.Location, run.Team, run.Result or "" }, "|")
 		if key ~= savedKey then saveCurrentRun(); savedKey = key end
 	end
 
