@@ -42,11 +42,8 @@ The "Ironmon Manager" shortcut on your desktop does everything else from one win
   - Create a profile: pick a game, start from any ruleset (or a friend's .rnqs file), change the rules,
     name it. It makes the icon, the first game and the desktop shortcut too.
   - Edit your own profiles' rules, or delete a profile (its files go to the Archive folder)
-  - Run stats: best runs, how far you get (10 milestones, from the first rival to Champion), dry streaks,
-    who or where you lose most and what your deepest runs had in common. A run is added when you press New Run
-    (A + B + Start); runs from before this version aren't in it
-  - Update: a yellow line tells you when a newer version of this kit is out. Press U to see what's new and install it;
-    your profiles, attempts, saves, ROMs and run stats are kept. N shows the patch notes of the last few versions
+  - Update: this option turns yellow when a newer version of this kit is out. Press U to see what's new and install it;
+    your profiles, attempts, saves and ROMs are kept.
   - Open the folders and programs you might need
 To share your rules, send the .rnqs file from the Randomizer Settings folder.
 

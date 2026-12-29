@@ -1,4 +1,4 @@
-# Ironmon Manager: play, create and edit profiles, show run stats, open folders, update the kit. Double-click "Ironmon Manager.bat".
+# Ironmon Manager: play, create and edit profiles, open folders, update the kit. Double-click "Ironmon Manager.bat".
 param([string]$Desktop = [Environment]::GetFolderPath('Desktop'))   # -Desktop only for testing
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
@@ -190,118 +190,11 @@ function OpenThing {
     if ($t) { Start-Process $t.P -WorkingDirectory $(if (Test-Path -LiteralPath $t.P -PathType Leaf) { Split-Path $t.P } else { $t.P }) }
 }
 
-# From Run History.csv, which the tracker extension Tools\RunHistory.lua adds a line to at every New Run
-function ShowStats {
-    $file = Join-Path $tracker 'Run History.csv'
-    if (-not (Test-Path -LiteralPath $file)) { throw 'No runs saved yet. Start a game from here or its shortcut; every New Run (A + B + Start) then adds the run you just finished.' }
-    $all = @(Import-Csv -LiteralPath $file -Encoding UTF8)
-    # Always per profile: runs with different games or rules can't be compared
-    $groups = @($all | Group-Object Profile | Sort-Object Name)
-    $g = if ($groups.Count -gt 1) { Pick 'Stats for which profile?' $groups { '{0,-40} {1,4} runs' -f $_.Name, $_.Count } } else { $groups[0] }
-    if (-not $g) { return }
-    $which = $g.Name
-    $played = @($g.Group | Where-Object Pokemon)
-    Say "`n=== $which ===" Cyan
-    if (-not $played) { Say '  No runs with a Pokemon yet.' White; return }
-    # How far a run got, in steps: 8 badges, then the Elite Four, then winning
-    foreach ($r in $played) {
-        $far = if ($r.Result -eq 'Won') { 13 } else { [int]$r.Badges + [int]$r.EliteFour }
-        $r | Add-Member Far $far -Force
-        $r | Add-Member Place $(if ($r.Stage) { $r.Stage } else { $r.Location }) -Force
-        # The randomizer gives trainers a new name every run, so names say nothing. BeatenBy is "Rival 1 (Bug Catcher Mark): Shelgon Lv.8"
-        # for the trainers that matter (rival, gym leaders...): keep who it was. For all others only the Pokemon and the place count.
-        $who, $mon = $r.BeatenBy -split ': ', 2
-        $known = if ($who -match '^(.+?) \(.*\)$') { $Matches[1] }
-        $first = $known -eq 'First wild encounter'    # the scripted one at the start of Ruby, Sapphire and Emerald
-        if ($first) { $r.Place = $known }
-        $r | Add-Member First $first -Force
-        $r | Add-Member LostTo $(if ($first) { "wild $mon" } elseif ($known) { "$known's $mon" } elseif ($who -eq 'Wild') { "wild $mon" } else { $mon }) -Force
-        $r | Add-Member LostAt $(if ($r.Result -ne 'Lost') { '' } elseif ($known) { $known -replace '^Rival \d+$', 'Rival' } else { $r.Place }) -Force
-    }
-    $min = ($played | ForEach-Object { [int]$_.Minutes } | Measure-Object -Sum).Sum
-    Say ('  Time played     {0:0.#} hours, {1:0} minutes per run' -f ($min / 60), ($min / $played.Count)) White
-    # Ten milestones: the first rival (the first trainer in every game), 8 badges, Champion. Each run counts once, at the last one it reached.
-    # Badges go by how many, so the leader is the usual one for that number.
-    $leaders = if ($which -match 'FireRed|LeafGreen') { 'Brock', 'Misty', 'Lt. Surge', 'Erika', 'Koga', 'Sabrina', 'Blaine', 'Giovanni' }
-               elseif ($which -match 'Emerald|Ruby|Sapphire') { 'Roxanne', 'Brawly', 'Wattson', 'Flannery', 'Norman', 'Winona', 'Tate & Liza', $(if ($which -match 'Emerald') { 'Juan' } else { 'Wallace' }) }
-    $labels = @('Out before beating the rival', 'Beat the first rival') + @(1..8 | ForEach-Object { "Badge $_$(if ($leaders) { " ($($leaders[$_ - 1]))" })" }) + 'Champion'
-    if ($which -match 'Emerald|Ruby|Sapphire') { $labels = @('Out at the first wild encounter') + $labels }
-    $row = $labels.Count - 11    # where the rival row is
-    $ended = @(0) * $labels.Count
-    foreach ($r in $played) {
-        $ended[$(if ($r.Far -eq 13) { $row + 10 } elseif ($r.Far) { $row + [math]::Min($r.Far, 8) + 1 } elseif ([int]$r.Trainers) { $row + 1 } elseif ($r.First) { 0 } else { $row })]++
-    }
-    Say "`n  How far your runs got (each run counted once, at its last milestone)" Cyan
-    Say ('    {0,-32} {1,5}  {2,-30}  {3}' -f '', 'ended', '', 'got this far')
-    $left = $played.Count
-    foreach ($m in 0..($labels.Count - 1)) {
-        Say ('    {0,-32} {1,5}  {2,-30}  {3,4}  {4,3:0}%' -f $labels[$m], $ended[$m], ('#' * [math]::Ceiling(30 * $ended[$m] / $played.Count)), $left, (100 * $left / $played.Count)) White
-        $left -= $ended[$m]
-    }
-    $line = { param($r) "#$($r.Run)  $($r.Pokemon) Lv.$($r.Level), $($r.Badges) badge$(if ($r.Badges -ne '1') { 's' })$(if ([int]$r.EliteFour -and $r.Result -ne 'Won') { " + $($r.EliteFour) of the Elite Four" }), $($r.Result.ToLower())$(if ($r.LostTo) { " to $($r.LostTo)" })$(if ($r.Place) { " ($($r.Place))" })" }
-    Say "`n  Best runs" Cyan
-    $played | Sort-Object Far, { [int]$_.Trainers }, { [int]$_.Level } -Descending | Select-Object -First 3 | ForEach-Object {
-        Say "    $(& $line $_)" White
-        if ($_.HP) { Say "          $($_.Moves -replace '; ', ', ')  |  HP $($_.HP), Atk $($_.Atk), Def $($_.Def), SpA $($_.SpA), SpD $($_.SpD), Spe $($_.Spe)" }
-    }
-    # A dry streak: runs in a row without a badge
-    $dry = @(); $longest = @(); $streaks = 0
-    foreach ($r in $played) {
-        if ($r.Far -ge 1) { $dry = @(); continue }
-        if (-not $dry) { $streaks++ }
-        $dry += $r
-        if ($dry.Count -gt $longest.Count) { $longest = $dry }
-    }
-    $noBadge = @($played | Where-Object { $_.Far -lt 1 }).Count
-    $runsText = { param($n) "$n run$(if ($n -ne 1) { 's' })" }
-    Say "`n  Dry streaks (runs in a row without a badge)" Cyan
-    Say "    Now       $(if (-not $dry) { 'none, your last run got a badge' } else { "$(& $runsText $dry.Count)$(if ($streaks -gt 1 -and $dry.Count -eq $longest.Count) { ', your longest yet' })" })" White
-    if ($longest) {
-        Say "    Longest   $(& $runsText $longest.Count) (#$($longest[0].Run)$(if ($longest.Count -gt 1) { " to #$($longest[-1].Run)" }))" White
-        Say ('    Average   {0:0.#} runs' -f ($noBadge / $streaks)) White
-    }
-    $lostAt = @($played.LostAt | Where-Object { $_ } | Group-Object | Sort-Object @{ e = 'Count'; Descending = $true }, Name | Select-Object -First 10)
-    if ($lostAt) {
-        Say "`n  Lost most to (or at)" Cyan
-        $lostAt | ForEach-Object { Say ('    {0,4}x  {1}' -f $_.Count, $_.Name) White }
-    }
-
-    # The top quarter against the rest. With only a few runs it would be chance.
-    Say "`n  What your deepest runs had in common" Cyan
-    $known = @($played | Where-Object HP | Sort-Object Far, { [int]$_.Trainers } -Descending)
-    if ($known.Count -lt 20) { Say "    Shown from 20 runs on ($($known.Count) so far)." White }
-    else {
-        $cut = [int][math]::Ceiling($known.Count / 4)
-        $deep = $known[0..($cut - 1)]; $rest = $known[$cut..($known.Count - 1)]
-        Say "    Your best $($deep.Count) runs, compared with the other $($rest.Count):" White
-        # Which stat is highest, not how high: every stat is higher in a run that got further, because of the level
-        $traits = {
-            param($r)
-            $best = 'Atk', 'Def', 'SpA', 'SpD', 'Spe' | Sort-Object { [int]$r.$_ } -Descending | Select-Object -First 1
-            "Highest stat is $best"
-            $r.Moves -split '; ' | Where-Object { $_ } | Select-Object -Unique | ForEach-Object { "Knew $_" }
-        }
-        $inRest = @{}; $rest | ForEach-Object { & $traits $_ } | Group-Object | ForEach-Object { $inRest[$_.Name] = $_.Count }
-        $found = @($deep | ForEach-Object { & $traits $_ } | Group-Object | ForEach-Object {
-            [pscustomobject]@{ Name = $_.Name; Count = $_.Count; Deep = 100 * $_.Count / $deep.Count; Rest = 100 * [int]$inRest[$_.Name] / $rest.Count } })
-        $show = @($found | Where-Object Name -like 'Highest*' | Sort-Object Deep -Descending) +
-                @($found | Where-Object { $_.Name -like 'Knew*' -and $_.Count -ge 2 -and $_.Deep - $_.Rest -ge 10 } | Sort-Object { $_.Deep - $_.Rest } -Descending | Select-Object -First 5)
-        foreach ($t in $show) { Say ('    {0,-28} {1,3:0}% of the best, {2,3:0}% of the others' -f $t.Name, $t.Deep, $t.Rest) White }
-    }
-    Say "`n  Last runs" Cyan
-    $played | Select-Object -Last 5 | ForEach-Object { Say "    $(& $line $_)" White }
-    Say "`n  Everything is in $file (opens in Excel; close it there before pressing New Run)."
-}
-
 function ShowNotes($notes) {
     foreach ($n in $notes) {
         Say "`n=== What's new in $($n.Version) ($($n.Date)) ===" Cyan
         $n.Lines | ForEach-Object { Say "  $_" White }
     }
-}
-function WhatsNew {
-    try { $notes = @(KitNotes) } catch { throw "Couldn't get the patch notes from GitHub. Check your internet connection and try again." }
-    ShowNotes ($notes | Select-Object -First 3)
 }
 # Downloads the newest release, copies its files over this kit's, then lets the new Setup bring the rest up to date
 function UpdateKit {
@@ -313,7 +206,7 @@ function UpdateKit {
     try { ShowNotes @(KitNotes | Where-Object { $_.Version -gt $version }) } catch { Say "`n  (Couldn't get the patch notes.)" Yellow }
     NeedClosed
     Say "`n=== Update $version -> $($new.Version) ===" Cyan
-    Say '  Your profiles, attempts, saves, ROMs and run stats are kept. The tracker is updated too if there is a newer one.' White
+    Say '  Your profiles, attempts, saves and ROMs are kept. The tracker is updated too if there is a newer one.' White
     if ((Read-Host "`nPress Enter to update, or X to cancel") -match '^\s*[xX]') { return }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ironmonkit-' + [guid]::NewGuid().ToString('N'))
     $zip = $null
@@ -343,9 +236,9 @@ while ($true) {
     $update = $latest -and $latest.Version -gt $version
     if (-not $list) { Say '  No profiles yet. Press C to create one.' }
     for ($i = 0; $i -lt $list.Count; $i++) { Say ('   {0,2}. {1,-40} {2,5} attempts' -f ($i + 1), $list[$i].Name, (Attempts $list[$i])) White }
-    Say "`n   C  Create a profile (game, rules, icon, shortcut)`n   E  Edit a profile's rules`n   D  Delete a profile`n   S  Run stats`n   O  Open a folder or program"
+    Say "`n   C  Create a profile (game, rules, icon, shortcut)`n   E  Edit a profile's rules`n   D  Delete a profile`n   O  Open a folder or program"
     if ($update) { Write-Host "   U  UPDATE THE KIT to $($latest.Version)   " -ForegroundColor Black -BackgroundColor Yellow } else { Say '   U  Update the kit' }
-    Say "   N  What's new (patch notes)`n   Q  Quit"
+    Say '   Q  Quit'
     $k = (Read-Host "`nType a number to play, or a letter").Trim()
     try {
         $x = 0
@@ -356,10 +249,8 @@ while ($true) {
         elseif ($k -eq 'c') { CreateProfile }
         elseif ($k -eq 'e') { EditProfile }
         elseif ($k -eq 'd') { DeleteProfile }
-        elseif ($k -eq 's') { ShowStats }
         elseif ($k -eq 'o') { OpenThing }
         elseif ($k -eq 'u') { UpdateKit }
-        elseif ($k -eq 'n') { WhatsNew }
         elseif ($k -eq 'q') { exit }
     } catch { Say "`n  $($_.Exception.Message)" Red }
 }

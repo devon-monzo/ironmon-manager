@@ -2,7 +2,7 @@
 # Setup downloads the rest (tracker, randomizer, BizHawk, Java, patches), so this builds from a fresh git clone.
 # Right-click -> Run with PowerShell (or: powershell -ExecutionPolicy Bypass -File Build-Kit.ps1). Re-run any time things change.
 # To publish: raise Launcher\version.txt (everyone's Manager compares it with the newest release's tag, so they must match), build, commit, push, then
-#   gh release create v<version> "dist/Ironmon-Kit.zip" --notes "- What changed"     (the Manager shows these notes to everyone as the patch notes)
+#   gh release create v<version> "dist/Ironmon-Kit.zip" --notes "- What changed"     (the Manager shows these notes to everyone who updates)
 $ErrorActionPreference = 'Stop'
 $P     = Split-Path $PSScriptRoot
 $stage = Join-Path $env:TEMP 'IronmonKitBuild'
@@ -23,7 +23,7 @@ foreach ($g in $catalog.games) {
 }
 Copy-Item "$P\Launcher\Icons\Make-Icon.ps1","$P\Launcher\Icons\Ironmon Manager.ico" "$kit\Launcher\Icons\"
 Copy-Item "$P\Launcher\Start-Ironmon.ps1","$P\Launcher\Start Ironmon.bat","$P\Launcher\catalog.json","$P\Launcher\version.txt","$P\Launcher\Tracker Settings.ini","$P\Launcher\Common.ps1","$P\Launcher\Manager.ps1","$P\Launcher\Ironmon Manager.bat" "$kit\Launcher\"
-Copy-Item "$P\Launcher\Tools\*.class","$P\Launcher\Tools\*.java","$P\Launcher\Tools\*.lua" "$kit\Launcher\Tools\"
+Copy-Item "$P\Launcher\Tools\*.class","$P\Launcher\Tools\*.java" "$kit\Launcher\Tools\"
 Copy-Item "$PSScriptRoot\Kit\Setup.ps1","$PSScriptRoot\Kit\Setup.bat","$PSScriptRoot\Kit\README.txt" "$kit\"
 Copy-Item "$P\Launcher\Licenses" "$kit\Launcher\" -Recurse
 # Safety net: no ROMs, saves or patches (not ours to pass on; Setup downloads them) may end up in the zip
