@@ -1,7 +1,7 @@
 # Builds dist\Ironmon-Kit.zip (a build artefact, not in git): Setup, the Manager, the official rulesets and icons.
 # Setup downloads the rest (tracker, randomizer, BizHawk, Java, patches), so this builds from a fresh git clone.
 # Right-click -> Run with PowerShell (or: powershell -ExecutionPolicy Bypass -File Build-Kit.ps1). Re-run any time things change.
-# To publish: raise Launcher\version.txt (Setup uses it to not replace a newer kit), build, commit, push, then
+# To publish: raise Launcher\version.txt (everyone's Manager compares it with the newest release's tag, so they must match), build, commit, push, then
 #   gh release create v<version> "dist/Ironmon-Kit.zip" --generate-notes
 $ErrorActionPreference = 'Stop'
 $P     = Split-Path $PSScriptRoot

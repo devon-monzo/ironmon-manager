@@ -1,4 +1,4 @@
-# Ironmon Manager: play, create and edit profiles, show run stats, open folders. Double-click "Ironmon Manager.bat".
+# Ironmon Manager: play, create and edit profiles, show run stats, open folders, update the kit. Double-click "Ironmon Manager.bat".
 param([string]$Desktop = [Environment]::GetFolderPath('Desktop'))   # -Desktop only for testing
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
@@ -288,12 +288,53 @@ function ShowStats {
     Say "`n  Everything is in $file (opens in Excel; close it there before pressing New Run)."
 }
 
+# Downloads the newest release, copies its files over this kit's, then lets the new Setup bring the rest up to date
+function UpdateKit {
+    $new = LatestKit
+    if (-not $new) { throw "Couldn't reach GitHub to look for updates. Check your internet connection and try again." }
+    if ($new.Version -le $version) { Say "`
+  You have the newest version ($version)." Green; return }
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Build-Kit.ps1')) { throw "Version $($new.Version) is out, but this is the project folder the kit is built from. Use git pull here." }
+    NeedClosed
+    Say "`
+=== Update $version -> $($new.Version) ===" Cyan
+    Say '  Your profiles, attempts, saves, ROMs and run stats are kept. The tracker is updated too if there is a newer one.' White
+    if ((Read-Host "`
+Press Enter to update, or X to cancel") -match '^\s*[xX]') { return }
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ironmonkit-' + [guid]::NewGuid().ToString('N'))
+    $zip = $null
+    try {
+        $zip = Download $new.Url $new.Sha256
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $tmp)
+        $from = Join-Path $tmp 'Ironmon Kit'
+        if (-not (Test-Path -LiteralPath (Join-Path $from 'Launcher\version.txt'))) { throw 'The download is not an Ironmon Kit. Nothing was changed.' }
+        Say "  OK  $(CopyKit $from $root) file(s) updated" Green
+    } finally {
+        if ($zip) { Remove-Item -LiteralPath $zip -ErrorAction SilentlyContinue }
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Setup.ps1') -Update -Desktop $Desktop
+    if ($LASTEXITCODE) { Say "`
+  The kit's files are updated, but Setup didn't finish (see above). Run Setup.bat to complete it." Yellow }
+    Read-Host "`
+Press Enter to restart the Manager" | Out-Null
+    # This window still runs the old Manager
+    Start-Process (Join-Path $PSScriptRoot 'Ironmon Manager.bat')
+    exit
+}
+
+$version = KitVersion $root
+$latest = LatestKit
 while ($true) {
     $list = @(ReadProfiles | Sort-Object Name)
-    Say "`n==================== IRONMON MANAGER ====================" Cyan
+    Say "`
+==================== IRONMON MANAGER $version ====================" Cyan
+    if ($latest -and $latest.Version -gt $version) {
+        Write-Host "  OUT OF DATE: version $($latest.Version) is available, you have $version. Press U to update.  " -ForegroundColor Black -BackgroundColor Yellow
+    }
     if (-not $list) { Say '  No profiles yet. Press C to create one.' }
     for ($i = 0; $i -lt $list.Count; $i++) { Say ('   {0,2}. {1,-40} {2,5} attempts' -f ($i + 1), $list[$i].Name, (Attempts $list[$i])) White }
-    Say "`n   C  Create a profile (game, rules, icon, shortcut)`n   E  Edit a profile's rules`n   D  Delete a profile`n   S  Run stats`n   O  Open a folder or program`n   Q  Quit"
+    Say "`n   C  Create a profile (game, rules, icon, shortcut)`n   E  Edit a profile's rules`n   D  Delete a profile`n   S  Run stats`n   O  Open a folder or program`n   U  Update the kit`n   Q  Quit"
     $k = (Read-Host "`nType a number to play, or a letter").Trim()
     try {
         $x = 0
@@ -306,6 +347,7 @@ while ($true) {
         elseif ($k -eq 'd') { DeleteProfile }
         elseif ($k -eq 's') { ShowStats }
         elseif ($k -eq 'o') { OpenThing }
+        elseif ($k -eq 'u') { UpdateKit }
         elseif ($k -eq 'q') { exit }
     } catch { Say "`n  $($_.Exception.Message)" Red }
 }

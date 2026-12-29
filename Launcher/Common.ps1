@@ -99,6 +99,36 @@ function Pick($title, $items, [scriptblock]$text = { $_ }) {
     }
 }
 
+# --- Kit versions ---------------------------------------------------------------------------------
+$kitApi = 'https://api.github.com/repos/devon-monzo/ironmon-manager/releases/latest'
+function KitVersion($dir) { $f = Join-Path $dir 'Launcher\version.txt'; if (Test-Path -LiteralPath $f) { [version]([IO.File]::ReadAllText($f).Trim()) } else { [version]'0.0' } }
+# The newest release on GitHub, or nothing if GitHub can't be reached
+function LatestKit {
+    try {
+        $r = Invoke-RestMethod -Uri $kitApi -UseBasicParsing -TimeoutSec 5
+        $a = $r.assets | Where-Object name -eq 'Ironmon-Kit.zip' | Select-Object -First 1
+        if ($a) { @{ Version = [version]($r.tag_name -replace '^v', ''); Url = $a.browser_download_url; Sha256 = ($a.digest -replace '^sha256:', '') } }
+    } catch {}
+}
+# Copies the kit's own files that are new or different from one kit folder to another. Nothing else there is touched.
+function CopyKit($from, $to) {
+    $from = (Get-Item -LiteralPath $from).FullName
+    $files = @('Setup.ps1', 'Setup.bat', 'README.txt' | ForEach-Object { Get-Item -LiteralPath (Join-Path $from $_) }) +
+             @(Get-ChildItem -LiteralPath (Join-Path $from 'Launcher') -Recurse -File | Where-Object Name -ne 'kit.json') +
+             @(Get-ChildItem -LiteralPath (Join-Path $from 'Randomizer Settings') -Filter '* Ironmon *.rnqs' -File)
+    $roms = Join-Path $from 'ROMs\Clean'
+    if (Test-Path -LiteralPath $roms) { $files += @(Get-ChildItem -LiteralPath $roms -File) }    # ROMs you already put in the new folder
+    $n = 0
+    # The version goes last: if copying stops halfway, the kit still counts as out of date
+    foreach ($f in @($files | Where-Object Name -ne 'version.txt') + @($files | Where-Object Name -eq 'version.txt')) {
+        $dest = Join-Path $to $f.FullName.Substring($from.Length + 1)
+        if ((Test-Path -LiteralPath $dest) -and (Sha1 $dest) -eq (Sha1 $f.FullName)) { continue }
+        New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
+        Copy-Item -LiteralPath $f.FullName $dest -Force; $n++
+    }
+    $n
+}
+
 # --- ROMs ---------------------------------------------------------------------------------------
 # A game can have a second patched ROM for some run types ("plain" in the catalog). DrMaple's newest Emerald patch raises
 # levels 6%, which Kaizo and up require but Standard and Ultimate must not have.

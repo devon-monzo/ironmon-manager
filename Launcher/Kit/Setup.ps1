@@ -5,9 +5,11 @@ param(
     [string[]]$Select,      # shortcut names, e.g. -Select 'FireRed Kaizo 30','Emerald Nuzlocke'  (skips the menus)
     [switch]$Separate,      # don't look for a kit that is already set up; make this folder one of its own
     [switch]$Yes,           # never ask: install what's missing, stop with an error if something can't be done
+    [switch]$Update,        # the Manager's update: like -Yes, and also gets the newest tracker
     [string]$Desktop = [Environment]::GetFolderPath('Desktop')
 )
 $ErrorActionPreference = 'Stop'
+if ($Update) { $Yes = $true }
 . (Join-Path $PSScriptRoot 'Launcher\Common.ps1')
 
 # Pinned downloads: the versions the kit was tested with, checked against the publishers' SHA-256
@@ -58,7 +60,6 @@ if ($root -match '[^\x20-\x7E]') { Say "Warning: this folder's path has accented
 
 # --- Already have a kit? ------------------------------------------------------------------------
 # A newly extracted zip updates the kit that is already there, so profiles, attempts and saves carry on.
-function KitVersion($dir) { $f = Join-Path $dir 'Launcher\version.txt'; if (Test-Path -LiteralPath $f) { [version]([IO.File]::ReadAllText($f).Trim()) } else { [version]'0.0' } }
 function IsSetUp($dir) { (Test-Path -LiteralPath (Join-Path $dir 'Launcher\Start-Ironmon.ps1')) -and (Test-Path -LiteralPath (Join-Path $dir 'IronmonTracker\ironmon_tracker\NewRunProfiles.json')) }
 function OtherKits {
     $try = @(Get-ChildItem -LiteralPath $Desktop -Filter *.lnk -File -ErrorAction SilentlyContinue | ForEach-Object { ShortcutKit $_.FullName })
@@ -71,21 +72,6 @@ function OtherKits {
     }
     # Not the project folder the kit is built from: its files are the originals
     $try | Where-Object { $_ -and $_ -ne $root -and (IsSetUp $_) -and -not (Test-Path -LiteralPath (Join-Path $_ 'Launcher\Build-Kit.ps1')) } | Sort-Object -Unique
-}
-# Copies only the kit's own files that are new or different. Nothing else in the other folder is touched.
-function UpdateKit($to) {
-    $mine = @('Setup.ps1', 'Setup.bat', 'README.txt' | ForEach-Object { Get-Item -LiteralPath (Join-Path $root $_) }) +
-            @(Get-ChildItem -LiteralPath (Join-Path $root 'Launcher') -Recurse -File | Where-Object Name -ne 'kit.json') +
-            @(Get-ChildItem -LiteralPath $rs -Filter '* Ironmon *.rnqs' -File)
-    if (Test-Path -LiteralPath $clean) { $mine += @(Get-ChildItem -LiteralPath $clean -File) }    # ROMs you already put in the new folder
-    $n = 0
-    foreach ($f in $mine) {
-        $dest = Join-Path $to $f.FullName.Substring($root.Length + 1)
-        if ((Test-Path -LiteralPath $dest) -and (Sha1 $dest) -eq (Sha1 $f.FullName)) { continue }
-        New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
-        Copy-Item -LiteralPath $f.FullName $dest -Force; $n++
-    }
-    $n
 }
 if (-not $Separate -and -not (IsSetUp $root)) {
     $kits = @(OtherKits)
@@ -104,7 +90,7 @@ if (-not $Separate -and -not (IsSetUp $root)) {
     }
     if ($use) {
         if ((KitVersion $use) -gt (KitVersion $root)) { Say "`n  The kit in $use is newer than this one, so its files stay as they are." Yellow }
-        else { $n = UpdateKit $use; Say "`n  OK  $use`n      $(if ($n) { "$n file(s) updated" } else { 'its files were already up to date' })" Green }
+        else { $n = CopyKit $root $use; Say "`n  OK  $use`n      $(if ($n) { "$n file(s) updated" } else { 'its files were already up to date' })" Green }
         Say "  Continuing there. You can delete this folder afterwards: $root" White
         $more = @('-Desktop', $Desktop); if ($Yes) { $more += '-Yes' }; if ($Select) { $more += '-Select', ($Select -join ',') }
         try { Stop-Transcript | Out-Null } catch {}
@@ -271,10 +257,10 @@ function InstallTracker($t) {
 }
 $latest = LatestTracker
 $have = TrackerVersion
-if ($have -and $latest.Version -gt $have -and -not $Yes) {
+if ($have -and $latest.Version -gt $have -and ($Update -or -not $Yes)) {
     Say "`n=== Ironmon Tracker update ===" Cyan
     Say "  You have $have, the newest is $($latest.Version). Your saves, attempts, notes and settings are kept." White
-    if ((Read-Host "`nPress Enter to update, S to keep $have") -notmatch '^[sS]') {
+    if ($Update -or (Read-Host "`nPress Enter to update, S to keep $have") -notmatch '^[sS]') {
         try { InstallTracker $latest; $have = TrackerVersion } catch { Say "  The update didn't work, continuing with what you have: $($_.Exception.Message)" Yellow }
     }
 }
@@ -336,8 +322,8 @@ foreach ($p in $made) { $new = FirstRom $p; Say "  OK  $($p.Name)$(if (-not $new
 
 Say 'Checking the shortcuts on your desktop...' Cyan
 foreach ($p in $play) { Say "  OK  $(MakeShortcut $p.Name)" Green }
-# Unticked: only the shortcut goes. The profile, attempts and saves stay.
-foreach ($a in $all | Where-Object { $chosen.Name -notcontains $_.Name }) { if (RemoveShortcut $a.Name) { Say "  Removed $($a.Name)" Yellow } }
+# Unticked: only the shortcut goes. The profile, attempts and saves stay. An update never removes anything.
+foreach ($a in $all | Where-Object { -not $Update -and $chosen.Name -notcontains $_.Name }) { if (RemoveShortcut $a.Name) { Say "  Removed $($a.Name)" Yellow } }
 Say "  OK  $(MakeManagerShortcut)" Green
 if (-not $cfg -or $cfg.EmuHawk -ne $emu -or (@($cfg.Selected) -join '|') -ne ($chosen.Name -join '|')) {
     [ordered]@{ EmuHawk = $emu; Selected = @($chosen.Name) } | ConvertTo-Json | Set-Content -LiteralPath $kitCfg -Encoding UTF8
