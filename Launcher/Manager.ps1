@@ -335,12 +335,12 @@ $latest = LatestKit
 while ($true) {
     $list = @(ReadProfiles | Sort-Object Name)
     Say "`n==================== IRONMON MANAGER $version ====================" Cyan
-    if ($latest -and $latest.Version -gt $version) {
-        Write-Host "  UPDATE AVAILABLE: version $($latest.Version) is out, you have $version. Press U to see what's new and update.  " -ForegroundColor Black -BackgroundColor Yellow
-    }
+    $update = $latest -and $latest.Version -gt $version
     if (-not $list) { Say '  No profiles yet. Press C to create one.' }
     for ($i = 0; $i -lt $list.Count; $i++) { Say ('   {0,2}. {1,-40} {2,5} attempts' -f ($i + 1), $list[$i].Name, (Attempts $list[$i])) White }
-    Say "`n   C  Create a profile (game, rules, icon, shortcut)`n   E  Edit a profile's rules`n   D  Delete a profile`n   S  Run stats`n   O  Open a folder or program`n   U  Update the kit`n   N  What's new (patch notes)`n   Q  Quit"
+    Say "`n   C  Create a profile (game, rules, icon, shortcut)`n   E  Edit a profile's rules`n   D  Delete a profile`n   S  Run stats`n   O  Open a folder or program"
+    if ($update) { Write-Host "   U  UPDATE THE KIT to $($latest.Version)   " -ForegroundColor Black -BackgroundColor Yellow } else { Say '   U  Update the kit' }
+    Say "   N  What's new (patch notes)`n   Q  Quit"
     $k = (Read-Host "`nType a number to play, or a letter").Trim()
     try {
         $x = 0
