@@ -2,7 +2,7 @@
 -- The line is written when New Run has made the next game. Start-Ironmon.ps1 installs this; the Ironmon Manager shows the stats.
 local function RunHistory()
 	local self = {}
-	self.version = "1.1"
+	self.version = "1.2"
 	self.name = "Run History"
 	self.author = "Ironmon Kit"
 	self.description = "Saves the Pokemon, its stats and moves, the badges and the ending of every run, for the stats in the Ironmon Manager."
@@ -195,7 +195,10 @@ local function RunHistory()
 			if enemy and PokemonData.isValid(enemy.pokemonID) then
 				local who = "Wild"
 				stage = nil
-				if not Battle.isWildEncounter then
+				if Battle.isWildEncounter then
+					-- The game marks the Lv.2 one you save Birch from (Ruby, Sapphire, Emerald) with BATTLE_TYPE_FIRST_BATTLE (1 << 4)
+					if Utils.getbits(Memory.readdword(GameSettings.gBattleTypeFlags), 4, 1) == 1 then who = "First wild encounter (Wild)" end
+				else
 					local trainer = TrackerAPI.getTrainerGameData() or {}
 					local trainerId = TrackerAPI.getOpponentTrainerId()
 					stage = stageOf(trainerId)

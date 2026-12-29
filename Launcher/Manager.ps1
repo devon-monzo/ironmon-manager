@@ -212,7 +212,10 @@ function ShowStats {
         # for the trainers that matter (rival, gym leaders...): keep who it was. For all others only the Pokemon and the place count.
         $who, $mon = $r.BeatenBy -split ': ', 2
         $known = if ($who -match '^(.+?) \(.*\)$') { $Matches[1] }
-        $r | Add-Member LostTo $(if ($known) { "$known's $mon" } elseif ($who -eq 'Wild') { "wild $mon" } else { $mon }) -Force
+        $first = $known -eq 'First wild encounter'    # the scripted one at the start of Ruby, Sapphire and Emerald
+        if ($first) { $r.Place = $known }
+        $r | Add-Member First $first -Force
+        $r | Add-Member LostTo $(if ($first) { "wild $mon" } elseif ($known) { "$known's $mon" } elseif ($who -eq 'Wild') { "wild $mon" } else { $mon }) -Force
         $r | Add-Member LostAt $(if ($r.Result -ne 'Lost') { '' } elseif ($known) { $known -replace '^Rival \d+$', 'Rival' } else { $r.Place }) -Force
     }
     $min = ($played | ForEach-Object { [int]$_.Minutes } | Measure-Object -Sum).Sum
@@ -222,15 +225,17 @@ function ShowStats {
     $leaders = if ($which -match 'FireRed|LeafGreen') { 'Brock', 'Misty', 'Lt. Surge', 'Erika', 'Koga', 'Sabrina', 'Blaine', 'Giovanni' }
                elseif ($which -match 'Emerald|Ruby|Sapphire') { 'Roxanne', 'Brawly', 'Wattson', 'Flannery', 'Norman', 'Winona', 'Tate & Liza', $(if ($which -match 'Emerald') { 'Juan' } else { 'Wallace' }) }
     $labels = @('Out before beating the rival', 'Beat the first rival') + @(1..8 | ForEach-Object { "Badge $_$(if ($leaders) { " ($($leaders[$_ - 1]))" })" }) + 'Champion'
-    $ended = @(0) * 11
+    if ($which -match 'Emerald|Ruby|Sapphire') { $labels = @('Out at the first wild encounter') + $labels }
+    $row = $labels.Count - 11    # where the rival row is
+    $ended = @(0) * $labels.Count
     foreach ($r in $played) {
-        $ended[$(if ($r.Far -eq 13) { 10 } elseif ($r.Far) { [math]::Min($r.Far, 8) + 1 } elseif ([int]$r.Trainers) { 1 } else { 0 })]++
+        $ended[$(if ($r.Far -eq 13) { $row + 10 } elseif ($r.Far) { $row + [math]::Min($r.Far, 8) + 1 } elseif ([int]$r.Trainers) { $row + 1 } elseif ($r.First) { 0 } else { $row })]++
     }
     Say "`n  How far your runs got (each run counted once, at its last milestone)" Cyan
-    Say ('    {0,-30} {1,5}  {2,-30}  {3}' -f '', 'ended', '', 'got this far')
+    Say ('    {0,-32} {1,5}  {2,-30}  {3}' -f '', 'ended', '', 'got this far')
     $left = $played.Count
-    foreach ($m in 0..10) {
-        Say ('    {0,-30} {1,5}  {2,-30}  {3,4}  {4,3:0}%' -f $labels[$m], $ended[$m], ('#' * [math]::Ceiling(30 * $ended[$m] / $played.Count)), $left, (100 * $left / $played.Count)) White
+    foreach ($m in 0..($labels.Count - 1)) {
+        Say ('    {0,-32} {1,5}  {2,-30}  {3,4}  {4,3:0}%' -f $labels[$m], $ended[$m], ('#' * [math]::Ceiling(30 * $ended[$m] / $played.Count)), $left, (100 * $left / $played.Count)) White
         $left -= $ended[$m]
     }
     $line = { param($r) "#$($r.Run)  $($r.Pokemon) Lv.$($r.Level), $($r.Badges) badge$(if ($r.Badges -ne '1') { 's' })$(if ([int]$r.EliteFour -and $r.Result -ne 'Won') { " + $($r.EliteFour) of the Elite Four" }), $($r.Result.ToLower())$(if ($r.LostTo) { " to $($r.LostTo)" })$(if ($r.Place) { " ($($r.Place))" })" }
