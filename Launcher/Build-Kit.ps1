@@ -2,7 +2,7 @@
 # Setup downloads the rest (tracker, randomizer, BizHawk, Java, patches), so this builds from a fresh git clone.
 # Right-click -> Run with PowerShell (or: powershell -ExecutionPolicy Bypass -File Build-Kit.ps1). Re-run any time things change.
 # To publish: raise Launcher\version.txt (everyone's Manager compares it with the newest release's tag, so they must match), build, commit, push, then
-#   gh release create v<version> "dist/Ironmon-Kit.zip" --generate-notes
+#   gh release create v<version> "dist/Ironmon-Kit.zip" --notes "- What changed"     (the Manager shows these notes to everyone as the patch notes)
 $ErrorActionPreference = 'Stop'
 $P     = Split-Path $PSScriptRoot
 $stage = Join-Path $env:TEMP 'IronmonKitBuild'

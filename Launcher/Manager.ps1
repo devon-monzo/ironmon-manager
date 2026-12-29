@@ -288,19 +288,28 @@ function ShowStats {
     Say "`n  Everything is in $file (opens in Excel; close it there before pressing New Run)."
 }
 
+function ShowNotes($notes) {
+    foreach ($n in $notes) {
+        Say "`n=== What's new in $($n.Version) ($($n.Date)) ===" Cyan
+        $n.Lines | ForEach-Object { Say "  $_" White }
+    }
+}
+function WhatsNew {
+    try { $notes = @(KitNotes) } catch { throw "Couldn't get the patch notes from GitHub. Check your internet connection and try again." }
+    ShowNotes ($notes | Select-Object -First 3)
+}
 # Downloads the newest release, copies its files over this kit's, then lets the new Setup bring the rest up to date
 function UpdateKit {
     $new = LatestKit
     if (-not $new) { throw "Couldn't reach GitHub to look for updates. Check your internet connection and try again." }
-    if ($new.Version -le $version) { Say "`
-  You have the newest version ($version)." Green; return }
+    if ($new.Version -le $version) { Say "`n  You have the newest version ($version)." Green; return }
     if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Build-Kit.ps1')) { throw "Version $($new.Version) is out, but this is the project folder the kit is built from. Use git pull here." }
+    # Everything since this version, also when a few were skipped. Not having the notes is no reason to stop.
+    try { ShowNotes @(KitNotes | Where-Object { $_.Version -gt $version }) } catch { Say "`n  (Couldn't get the patch notes.)" Yellow }
     NeedClosed
-    Say "`
-=== Update $version -> $($new.Version) ===" Cyan
+    Say "`n=== Update $version -> $($new.Version) ===" Cyan
     Say '  Your profiles, attempts, saves, ROMs and run stats are kept. The tracker is updated too if there is a newer one.' White
-    if ((Read-Host "`
-Press Enter to update, or X to cancel") -match '^\s*[xX]') { return }
+    if ((Read-Host "`nPress Enter to update, or X to cancel") -match '^\s*[xX]') { return }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ironmonkit-' + [guid]::NewGuid().ToString('N'))
     $zip = $null
     try {
@@ -314,10 +323,8 @@ Press Enter to update, or X to cancel") -match '^\s*[xX]') { return }
         if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
     }
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'Setup.ps1') -Update -Desktop $Desktop
-    if ($LASTEXITCODE) { Say "`
-  The kit's files are updated, but Setup didn't finish (see above). Run Setup.bat to complete it." Yellow }
-    Read-Host "`
-Press Enter to restart the Manager" | Out-Null
+    if ($LASTEXITCODE) { Say "`n  The kit's files are updated, but Setup didn't finish (see above). Run Setup.bat to complete it." Yellow }
+    Read-Host "`nPress Enter to restart the Manager" | Out-Null
     # This window still runs the old Manager
     Start-Process (Join-Path $PSScriptRoot 'Ironmon Manager.bat')
     exit
@@ -327,14 +334,13 @@ $version = KitVersion $root
 $latest = LatestKit
 while ($true) {
     $list = @(ReadProfiles | Sort-Object Name)
-    Say "`
-==================== IRONMON MANAGER $version ====================" Cyan
+    Say "`n==================== IRONMON MANAGER $version ====================" Cyan
     if ($latest -and $latest.Version -gt $version) {
-        Write-Host "  OUT OF DATE: version $($latest.Version) is available, you have $version. Press U to update.  " -ForegroundColor Black -BackgroundColor Yellow
+        Write-Host "  UPDATE AVAILABLE: version $($latest.Version) is out, you have $version. Press U to see what's new and update.  " -ForegroundColor Black -BackgroundColor Yellow
     }
     if (-not $list) { Say '  No profiles yet. Press C to create one.' }
     for ($i = 0; $i -lt $list.Count; $i++) { Say ('   {0,2}. {1,-40} {2,5} attempts' -f ($i + 1), $list[$i].Name, (Attempts $list[$i])) White }
-    Say "`n   C  Create a profile (game, rules, icon, shortcut)`n   E  Edit a profile's rules`n   D  Delete a profile`n   S  Run stats`n   O  Open a folder or program`n   U  Update the kit`n   Q  Quit"
+    Say "`n   C  Create a profile (game, rules, icon, shortcut)`n   E  Edit a profile's rules`n   D  Delete a profile`n   S  Run stats`n   O  Open a folder or program`n   U  Update the kit`n   N  What's new (patch notes)`n   Q  Quit"
     $k = (Read-Host "`nType a number to play, or a letter").Trim()
     try {
         $x = 0
@@ -348,6 +354,7 @@ while ($true) {
         elseif ($k -eq 's') { ShowStats }
         elseif ($k -eq 'o') { OpenThing }
         elseif ($k -eq 'u') { UpdateKit }
+        elseif ($k -eq 'n') { WhatsNew }
         elseif ($k -eq 'q') { exit }
     } catch { Say "`n  $($_.Exception.Message)" Red }
 }

@@ -100,16 +100,26 @@ function Pick($title, $items, [scriptblock]$text = { $_ }) {
 }
 
 # --- Kit versions ---------------------------------------------------------------------------------
-$kitApi = 'https://api.github.com/repos/devon-monzo/ironmon-manager/releases/latest'
+$kitApi = 'https://api.github.com/repos/devon-monzo/ironmon-manager/releases'
 function KitVersion($dir) { $f = Join-Path $dir 'Launcher\version.txt'; if (Test-Path -LiteralPath $f) { [version]([IO.File]::ReadAllText($f).Trim()) } else { [version]'0.0' } }
 # The newest release on GitHub, or nothing if GitHub can't be reached
 function LatestKit {
     try {
-        $r = Invoke-RestMethod -Uri $kitApi -UseBasicParsing -TimeoutSec 5
+        $r = Invoke-RestMethod -Uri "$kitApi/latest" -UseBasicParsing -TimeoutSec 5
         $a = $r.assets | Where-Object name -eq 'Ironmon-Kit.zip' | Select-Object -First 1
         if ($a) { @{ Version = [version]($r.tag_name -replace '^v', ''); Url = $a.browser_download_url; Sha256 = ($a.digest -replace '^sha256:', '') } }
     } catch {}
 }
+# The patch notes (the text of each GitHub release), newest first: Version, Date, Lines
+function KitNotes {
+    $all = Invoke-RestMethod -Uri "$kitApi`?per_page=30" -UseBasicParsing -TimeoutSec 10
+    $all | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -match '^v?\d+(\.\d+)+$' } | ForEach-Object {
+        # Plain text for this window: no bold or code marks, and links as just their text
+        $text = $_.body -replace '\*\*|`', '' -replace '\[([^\]]+)\]\([^)]+\)', '$1' -replace '(?m)^#+ *', ''
+        [pscustomobject]@{ Version = [version]($_.tag_name -replace '^v', ''); Date = ([datetime]$_.published_at).ToString('yyyy-MM-dd'); Lines = @($text.Trim() -split "`r?`n") }
+    } | Sort-Object Version -Descending
+}
+
 # Copies the kit's own files that are new or different from one kit folder to another. Nothing else there is touched.
 function CopyKit($from, $to) {
     $from = (Get-Item -LiteralPath $from).FullName

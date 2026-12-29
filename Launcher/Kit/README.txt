@@ -45,8 +45,8 @@ The "Ironmon Manager" shortcut on your desktop does everything else from one win
   - Run stats: best runs, how far you get (10 milestones, from the first rival to Champion), dry streaks,
     who or where you lose most and what your deepest runs had in common. A run is added when you press New Run
     (A + B + Start); runs from before this version aren't in it
-  - Update: a yellow line tells you when a newer version of this kit is out. Press U to download and install it;
-    your profiles, attempts, saves, ROMs and run stats are kept
+  - Update: a yellow line tells you when a newer version of this kit is out. Press U to see what's new and install it;
+    your profiles, attempts, saves, ROMs and run stats are kept. N shows the patch notes of the last few versions
   - Open the folders and programs you might need
 To share your rules, send the .rnqs file from the Randomizer Settings folder.
 
